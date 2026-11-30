@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Illumina SBS Phasing, 2-Color Optics &amp; Poly-G Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 150px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px;
+      font: inherit; font-size: 11.8px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.6px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 280px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .seq-box {
+      font-family: ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0.04em;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+      padding: 8px 10px; margin-top: 8px; overflow-x: auto; white-space: nowrap;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.6px; color: var(--muted); }
+    .kpi-val { font-size: 13.2px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Illumina SBS optical physics labs">
+    <button type="button" role="tab" id="tab-ph" aria-selected="true">1. Cycle Phasing / Pre-Phasing &amp; 3'-End Phred Decay</button>
+    <button type="button" role="tab" id="tab-col" aria-selected="false">2. 2-Color (NovaSeq) vs. 4-Color (MiSeq) Optics &amp; Poly-G Tails</button>
+  </div>
+
+  <!-- TAB 1: Phasing Markov Model -->
+  <div role="tabpanel" id="panel-ph" aria-labelledby="tab-ph">
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Phasing Rate p_ph (lagging)</span><span class="ctrl-val" id="v-pph">0.22%/cyc</span></span>
+        <input type="range" id="s-pph" min="0.00" max="0.50" step="0.02" value="0.22"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Pre-Phasing Rate p_pre (leading)</span><span class="ctrl-val" id="v-ppre">0.12%/cyc</span></span>
+        <input type="range" id="s-ppre" min="0.00" max="0.40" step="0.02" value="0.12"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Read Length L</span><span class="ctrl-val" id="v-len">150 bp</span></span>
+        <input type="range" id="s-len" min="50" max="250" step="10" value="150"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Cluster Strand Phase Composition Across Cycles</span>
+          <span class="badge" id="ph-sync-badge">Sync @ end: —</span>
+        </div>
+        <canvas id="c-sync"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Resulting Per-Cycle Phred Score Q(t) (5' → 3')</span>
+          <span class="badge ok" id="ph-q20-badge">Drops &lt; Q20: —</span>
+        </div>
+        <canvas id="c-phred"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Cycle 1 Quality Q(1)</div><div class="kpi-val" id="pk-q1">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">3'-End Quality Q(L)</div><div class="kpi-val" id="pk-ql">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">In-Phase Signal @ Cycle L</div><div class="kpi-val" id="pk-sync">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">fastp --cut_right Trigger</div><div class="kpi-val" id="pk-cut">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: 2-Color vs 4-Color & Poly-G -->
+  <div role="tabpanel" id="panel-col" aria-labelledby="tab-col" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Optical chemistry mode">
+        <button type="button" class="btn active" id="m-2c">2-Color SBS (NovaSeq: G = dark)</button>
+        <button type="button" class="btn" id="m-4c">4-Color SBS (MiSeq: 4 dyes)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>Physical Insert Length I (Read L = 40 shown)</span><span class="ctrl-val" id="v-ins">28 bp</span></span>
+        <input type="range" id="s-ins" min="16" max="40" step="1" value="28"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Optical Noise σ</span><span class="ctrl-val" id="v-sig">0.12</span></span>
+        <input type="range" id="s-sig" min="0.05" max="0.28" step="0.01" value="0.12"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Optical Intensity Plane (Red vs. Green · Click to Test Base Call)</span>
+          <span class="badge" id="col-mode-badge">2-Color: (0,0) = G!</span>
+        </div>
+        <canvas id="c-plane" style="cursor:crosshair;"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Called Sequence &amp; Per-Base Phred After Insert Ends (t &gt; I)</span>
+          <span class="badge warn" id="col-tail-badge">Poly-G Tail!</span>
+        </div>
+        <canvas id="c-tail" style="height:212px;"></canvas>
+        <div class="seq-box" id="seq-out">—</div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Inspected Intensity (R, G)</div><div class="kpi-val" id="ck-pt">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Called Base &amp; Posterior</div><div class="kpi-val" id="ck-call">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Calibrated Phred Q</div><div class="kpi-val" id="ck-q">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Tail Bases (t &gt; I)</div><div class="kpi-val" id="ck-tail">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove('light-theme', 'dark-theme');
+      if (t === 'light') root.classList.add('light-theme');
+      else if (t === 'dark') root.classList.add('dark-theme');
+      renderAll();
+    }
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme); });
+    try { window.parent.postMessage({ type: 'get-theme' }, '*'); } catch (_) {}
+    const mqDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mqDark && mqDark.addEventListener) {
+      mqDark.addEventListener('change', () => {
+        if (!document.documentElement.classList.contains('light-theme') &&
+            !document.documentElement.classList.contains('dark-theme')) renderAll();
+      });
+    }
+    if (!CSS.supports('accent-color', 'auto')) {
+      document.querySelectorAll('input[type="range"]').forEach(el => {
+        const upd = () => el.style.setProperty('--progress', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+        el.addEventListener('input', upd); upd();
+      });
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === idx)); panels[i].hidden = (i !== idx); });
+      requestAnimationFrame(() => renderAll());
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { const n = (i + 1) % tabs.length; tabs[n].focus(); selectTab(n); }
+        else if (e.key === 'ArrowLeft') { const n = (i - 1 + tabs.length) % tabs.length; tabs[n].focus(); selectTab(n); }
+      });
+    });
+
+    // ---- Exact Markov Phasing Simulation ----
+    function simulatePhasing(L, pPh, pPre, sigmaOpt = 0.14) {
+      const maxPos = L + 25;
+      let dist = new Float64Array(maxPos);
+      dist[0] = 1.0;
+      const pNorm = Math.max(0, 1.0 - pPh - pPre);
+      const sync = [], lag = [], lead = [], phred = [];
+      for (let t = 1; t <= L; t++) {
+        const nxt = new Float64Array(maxPos);
+        for (let k = 0; k < maxPos; k++) {
+          const d = dist[k];
+          if (d === 0) continue;
+          nxt[k] += pPh * d;
+          if (k + 1 < maxPos) nxt[k + 1] += pNorm * d;
+          if (k + 2 < maxPos) nxt[k + 2] += pPre * d;
+        }
+        dist = nxt;
+        const fs = dist[t];
+        sync.push(fs); lag.push(dist[t - 1]); lead.push(dist[t + 1]);
+        const snr = fs / (sigmaOpt + 0.52 * (1 - fs));
+        const pErr = Math.min(0.75, Math.max(1e-4, 0.75 * Math.exp(-0.5 * snr * snr)));
+        phred.push(-10 * Math.log10(pErr));
+      }
+      return { sync, lag, lead, phred };
+    }
+
+    // ---- Exact 2-Color & 4-Color Bayesian Optical Basecaller ----
+    function callBase2Color(r, g, sigma) {
+      const bases = [
+        { b: 'A', c: [1, 1] }, { b: 'C', c: [1, 0] },
+        { b: 'T', c: [0, 1] }, { b: 'G', c: [0, 0] }
+      ];
+      const inv2s2 = 1 / (2 * sigma * sigma);
+      const ll = bases.map(o => -((r - o.c[0]) ** 2 + (g - o.c[1]) ** 2) * inv2s2);
+      const m = Math.max(...ll);
+      const ex = ll.map(v => Math.exp(v - m));
+      const Z = ex.reduce((a, b) => a + b, 0);
+      const probs = ex.map(v => v / Z);
+      let bi = 0; probs.forEach((p, i) => { if (p > probs[bi]) bi = i; });
+      const pErr = Math.max(1e-4, 1 - probs[bi]);
+      return { base: bases[bi].b, prob: probs[bi], Q: -10 * Math.log10(pErr) };
+    }
+    function callBase4Color(ch4, sigma) {
+      const names = ['A', 'C', 'T', 'G'];
+      const inv2s2 = 1 / (2 * sigma * sigma);
+      const ll = names.map((_, k) => {
+        let d2 = 0;
+        for (let m = 0; m < 4; m++) d2 += (ch4[m] - (m === k ? 1 : 0)) ** 2;
+        return -d2 * inv2s2;
+      });
+      const m = Math.max(...ll);
+      const ex = ll.map(v => Math.exp(v - m));
+      const Z = ex.reduce((a, b) => a + b, 0);
+      const probs = ex.map(v => v / Z);
+      let bi = 0; probs.forEach((p, i) => { if (p > probs[bi]) bi = i; });
+      const pErr = Math.max(1e-4, 1 - probs[bi]);
+      const base = probs[bi] < 0.40 ? 'N' : names[bi];
+      return { base, prob: probs[bi], Q: -10 * Math.log10(pErr) };
+    }
+
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function randn(rng) { return Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng()); }
+
+    const RNG = mulberry32(2026);
+    const REF_SEQ = "ATGCGTAACCGTTAGGCATCCGTAACGTAGCTTACGATCA";
+    const CLOUD_NOISE = Array.from({ length: 160 }, () => [randn(RNG), randn(RNG)]);
+    const READ_NOISE = Array.from({ length: 40 }, () => [randn(RNG), randn(RNG), randn(RNG), randn(RNG)]);
+
+    function prepCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    let chemMode = '2c';
+    let probePt = [0.04, 0.04]; // starts on dark (0,0) G cluster!
+    const $ = (id) => document.getElementById(id);
+
+    function renderTab1() {
+      const pPh = +$('s-pph').value / 100;
+      const pPre = +$('s-ppre').value / 100;
+      const L = +$('s-len').value;
+      $('v-pph').textContent = `${(pPh * 100).toFixed(2)}%/cyc`;
+      $('v-ppre').textContent = `${(pPre * 100).toFixed(2)}%/cyc`;
+      $('v-len').textContent = `${L} bp`;
+
+      const res = simulatePhasing(L, pPh, pPre);
+      const q20Idx = res.phred.findIndex(q => q < 20);
+
+      // Left: Cluster sync vs crosstalk
+      const c1 = prepCanvas($('c-sync'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 38, pR = 14, pT = 18, pB = 28, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (t) => pL + (t / (L - 1)) * pw;
+        const yOf = (v) => pT + ph - v * ph;
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+
+        const draw = (arr, col, dash = []) => {
+          ctx.save(); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+          ctx.beginPath(); arr.forEach((v, i) => i === 0 ? ctx.moveTo(xOf(i), yOf(v)) : ctx.lineTo(xOf(i), yOf(v)));
+          ctx.stroke(); ctx.restore();
+        };
+        draw(res.sync, '#2563eb');
+        draw(res.sync.map(v => 1 - v), '#ea580c', [5, 4]);
+
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('100%', 4, pT + 6); ctx.fillText('50%', 8, pT + ph / 2 + 3); ctx.fillText('0%', 12, pT + ph);
+        ctx.fillText('Cycle 1', pL, H - 9); ctx.fillText(`Cycle ${L}`, pL + pw - 42, H - 9);
+        ctx.fillStyle = '#2563eb'; ctx.fillText('─── In-phase strands', pL + 10, pT + 14);
+        ctx.fillStyle = '#ea580c'; ctx.fillText('--- Out-of-phase noise', pL + 145, pT + 14);
+      }
+
+      // Right: Phred Q(t)
+      const c2 = prepCanvas($('c-phred'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 34, pR = 14, pT = 18, pB = 28, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (t) => pL + (t / (L - 1)) * pw;
+        const yOf = (q) => pT + ph - (Math.min(42, q) / 42) * ph;
+
+        // Shaded Q<20 danger zone
+        const y20 = yOf(20);
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.10)'; ctx.fillRect(pL, y20, pw, pT + ph - y20);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pL, y20); ctx.lineTo(pL + pw, y20); ctx.stroke(); ctx.restore();
+
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); res.phred.forEach((q, i) => i === 0 ? ctx.moveTo(xOf(i), yOf(q)) : ctx.lineTo(xOf(i), yOf(q)));
+        ctx.stroke();
+
+        if (q20Idx >= 0) {
+          ctx.fillStyle = '#7c3aed';
+          ctx.beginPath(); ctx.arc(xOf(q20Idx), y20, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('Q40', 6, yOf(40) + 3); ctx.fillText('Q20', 6, y20 + 3); ctx.fillText('Q0', 10, pT + ph);
+        ctx.fillText('5\' start', pL, H - 9); ctx.fillText(`3' end (${L} bp)`, pL + pw - 68, H - 9);
+      }
+
+      const endSync = res.sync[L - 1] * 100;
+      $('ph-sync-badge').textContent = `Sync @ ${L}: ${endSync.toFixed(1)}%`;
+      $('pk-q1').textContent = `Q${res.phred[0].toFixed(1)}`;
+      $('pk-ql').textContent = `Q${res.phred[L - 1].toFixed(1)}`;
+      $('pk-ql').style.color = res.phred[L - 1] < 20 ? 'var(--bad)' : 'var(--ok)';
+      $('pk-sync').textContent = `${endSync.toFixed(1)}%`;
+      $('pk-cut').textContent = q20Idx >= 0 ? `Cycle ${q20Idx + 1}` : 'None (all ≥ Q20)';
+      const qb = $('ph-q20-badge');
+      qb.textContent = q20Idx >= 0 ? `Trim @ cycle ${q20Idx + 1}` : 'Full read ≥ Q20';
+      qb.className = `badge ${q20Idx >= 0 ? 'warn' : 'ok'}`;
+    }
+
+    function renderTab2() {
+      const ins = +$('s-ins').value, sig = +$('s-sig').value;
+      $('v-ins').textContent = `${ins} bp`; $('v-sig').textContent = sig.toFixed(2);
+      $('col-mode-badge').textContent = chemMode === '2c' ? '2-Color: dark (0,0) = G!' : '4-Color: dark = low-Q / N';
+
+      // Left: 2D optical scatter plane
+      const c1 = prepCanvas($('c-plane'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 34, pR = 14, pT = 16, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (v) => pL + ((v + 0.32) / 1.72) * pw;
+        const yOf = (v) => pT + ph - ((v + 0.32) / 1.72) * ph;
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(xOf(0.5), pT); ctx.lineTo(xOf(0.5), pT + ph); ctx.moveTo(pL, yOf(0.5)); ctx.lineTo(pL + pw, yOf(0.5)); ctx.stroke();
+
+        const bases = [
+          { b: 'A (R+G)', c: [1, 1], col: '#ea580c' },
+          { b: 'C (R)',   c: [1, 0], col: '#dc2626' },
+          { b: 'T (G)',   c: [0, 1], col: '#16a34a' },
+          { b: chemMode === '2c' ? 'G (DARK!)' : 'No Dye (N)', c: [0, 0], col: '#64748b' }
+        ];
+        bases.forEach((o, k) => {
+          ctx.fillStyle = o.col;
+          for (let i = 0; i < 40; i++) {
+            const n = CLOUD_NOISE[k * 40 + i];
+            ctx.globalAlpha = 0.55;
+            ctx.beginPath(); ctx.arc(xOf(o.c[0] + n[0] * sig), yOf(o.c[1] + n[1] * sig), 3.1, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1.0;
+          ctx.font = 'bold 10.5px system-ui, sans-serif';
+          ctx.fillText(o.b, xOf(o.c[0]) - 22, yOf(o.c[1]) - 14);
+        });
+
+        // Probe crosshair
+        ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(xOf(probePt[0]), yOf(probePt[1]), 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('Red Laser Intensity →', pL + pw / 2 - 48, H - 7);
+      }
+
+      // Simulate 40-bp read where t >= ins has zero dye incorporation
+      const baseTo2c = { A: [1, 1], C: [1, 0], T: [0, 1], G: [0, 0] };
+      const baseTo4c = { A: [1,0,0,0], C: [0,1,0,0], T: [0,0,1,0], G: [0,0,0,1] };
+      const calls = [];
+      for (let t = 0; t < 40; t++) {
+        const past = t >= ins;
+        const n = READ_NOISE[t];
+        if (chemMode === '2c') {
+          const mu = past ? [0, 0] : baseTo2c[REF_SEQ[t]];
+          calls.push({ ...callBase2Color(mu[0] + n[0] * sig, mu[1] + n[1] * sig, sig), past });
+        } else {
+          const mu = past ? [0, 0, 0, 0] : baseTo4c[REF_SEQ[t]];
+          calls.push({ ...callBase4Color(mu.map((v, k) => v + n[k] * sig), sig), past });
+        }
+      }
+
+      // Draw per-base quality bar chart
+      const c2 = prepCanvas($('c-tail'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 32, pR = 10, pT = 14, pB = 22, pw = W - pL - pR, ph = H - pT - pB;
+        const bw = pw / 40;
+        calls.forEach((c, i) => {
+          const bh = (Math.min(42, c.Q) / 42) * ph;
+          ctx.fillStyle = c.past ? (chemMode === '2c' ? '#7c3aed' : '#dc2626') : '#2563eb';
+          ctx.fillRect(pL + i * bw + 0.6, pT + ph - bh, Math.max(2, bw - 1.2), bh);
+        });
+        const xi = pL + ins * bw;
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(xi, pT); ctx.lineTo(xi, pT + ph); ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '9.5px ui-monospace, monospace';
+        ctx.fillText('Q40', 4, pT + 8); ctx.fillText('Q0', 8, pT + ph);
+        ctx.fillText(`Insert ends @ ${ins} bp`, Math.min(pL + pw - 96, xi + 4), pT + 11);
+      }
+
+      $('seq-out').innerHTML = calls.map(c => {
+        if (c.past) return `<span style="color:${chemMode === '2c' ? 'var(--accent2)' : 'var(--bad)'};font-weight:700;">${c.base}</span>`;
+        return c.base;
+      }).join('');
+
+      const probeCall = chemMode === '2c'
+        ? callBase2Color(probePt[0], probePt[1], sig)
+        : callBase4Color([probePt[0] * probePt[1], probePt[0] * (1 - probePt[1]), (1 - probePt[0]) * probePt[1], 0], sig);
+      $('ck-pt').textContent = `(${probePt[0].toFixed(2)}, ${probePt[1].toFixed(2)})`;
+      $('ck-call').textContent = `${probeCall.base} (${(probeCall.prob * 100).toFixed(1)}%)`;
+      $('ck-q').textContent = `Q${probeCall.Q.toFixed(1)}`;
+      const tailCnt = 40 - ins;
+      const tailG = calls.filter(c => c.past && c.base === 'G').length;
+      $('ck-tail').textContent = tailCnt === 0 ? 'None (I ≥ L)' : (chemMode === '2c' ? `${tailG}/${tailCnt} fake G!` : `${tailCnt} low-Q / N`);
+      const tb = $('col-tail-badge');
+      tb.textContent = tailCnt === 0 ? 'Clean Full Insert' : (chemMode === '2c' ? 'Spurious High-Q Poly-G!' : 'Low-Q / N Tail (Safe)');
+      tb.className = `badge ${tailCnt === 0 ? 'ok' : (chemMode === '2c' ? 'bad' : 'warn')}`;
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+    ['s-pph', 's-ppre', 's-len'].forEach(id => $(id).addEventListener('input', renderTab1));
+    ['s-ins', 's-sig'].forEach(id => $(id).addEventListener('input', renderTab2));
+    $('m-2c').addEventListener('click', () => { chemMode = '2c'; $('m-2c').classList.add('active'); $('m-4c').classList.remove('active'); renderTab2(); });
+    $('m-4c').addEventListener('click', () => { chemMode = '4c'; $('m-4c').classList.add('active'); $('m-2c').classList.remove('active'); renderTab2(); });
+    $('c-plane').addEventListener('click', (e) => {
+      const rect = $('c-plane').getBoundingClientRect();
+      const pL = 34, pR = 14, pT = 16, pB = 26;
+      const r = ((e.clientX - rect.left - pL) / (rect.width - pL - pR)) * 1.72 - 0.32;
+      const g = (1 - (e.clientY - rect.top - pT) / (rect.height - pT - pB)) * 1.72 - 0.32;
+      probePt = [Math.max(-0.25, Math.min(1.35, r)), Math.max(-0.25, Math.min(1.35, g))];
+      renderTab2();
+    });
+
+    new ResizeObserver(renderAll).observe($('c-sync'));
+    renderAll();
+  </script>
+</body>
+</html>
+

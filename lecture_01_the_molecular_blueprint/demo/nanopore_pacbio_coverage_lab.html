@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Nanopore Squiggle, PacBio HiFi Consensus &amp; Coverage Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 145px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.8px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.6px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 286px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.6px; color: var(--muted); }
+    .kpi-val { font-size: 13.2px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Long-read signal and coverage labs">
+    <button type="button" role="tab" id="tab-lr" aria-selected="true">1. Nanopore Squiggle (Homopolymers) &amp; PacBio HiFi Consensus</button>
+    <button type="button" role="tab" id="tab-cov" aria-selected="false">2. Lander–Waterman Coverage (C = NL/G) &amp; 21-mer Error Budget</button>
+  </div>
+
+  <!-- TAB 1: ONT Squiggle + PacBio HiFi -->
+  <div role="tabpanel" id="panel-lr" aria-labelledby="tab-lr">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Nanopore sequence motif">
+        <button type="button" class="btn active" id="seq-hom">Homopolymer (ACGAAAAAAGCT)</button>
+        <button type="button" class="btn" id="seq-mix">Balanced (ACGTGCATGCTA)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>PacBio SMRTbell Passes n</span><span class="ctrl-val" id="v-np">9 passes</span></span>
+        <input type="range" id="s-np" min="1" max="15" step="1" value="9"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Single-Pass Raw Error e_raw</span><span class="ctrl-val" id="v-eraw">10%</span></span>
+        <input type="range" id="s-eraw" min="5" max="15" step="1" value="10"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Oxford Nanopore Ionic Current Squiggle (pA vs. Time)</span>
+          <span class="badge warn" id="ont-badge">6-base Homopolymer Plateau</span>
+        </div>
+        <canvas id="c-sq"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>PacBio HiFi Multi-Pass Consensus Phred Q(n)</span>
+          <span class="badge ok" id="hifi-badge">HiFi Q30+ Reached!</span>
+        </div>
+        <canvas id="c-hifi"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Single-Pass Quality (n=1)</div><div class="kpi-val" id="lk-q1">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Consensus Error P_err(n)</div><div class="kpi-val" id="lk-pe">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Consensus Phred Q(n)</div><div class="kpi-val" id="lk-qn">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">21-mer Intact Survival</div><div class="kpi-val" id="lk-k21">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Lander-Waterman Coverage & 21-mer Budget -->
+  <div role="tabpanel" id="panel-cov" aria-labelledby="tab-cov" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Organism presets">
+        <button type="button" class="btn" id="org-ebola">Ebola (19 kb)</button>
+        <button type="button" class="btn active" id="org-ecoli">E. coli (4.64 Mb)</button>
+        <button type="button" class="btn" id="org-human">Human (3.0 Gb)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>Target Coverage C = NL/G</span><span class="ctrl-val" id="v-cov">30×</span></span>
+        <input type="range" id="s-cov" min="2" max="80" step="1" value="30"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Per-Base Error Rate e</span><span class="ctrl-val" id="v-err">0.20%</span></span>
+        <input type="range" id="s-err" min="0.05" max="5.00" step="0.05" value="0.20"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Lander–Waterman Poisson Depth Distribution P(k)</span>
+          <span class="badge ok" id="cov-gap-badge">Uncovered e⁻ᶜ: —</span>
+        </div>
+        <canvas id="c-pois"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>21-mer Intact Rate (1 − e)²¹ &amp; Bloom -m 2 Filtering</span>
+          <span class="badge ok" id="cov-m2-badge">Safe for -m 2</span>
+        </div>
+        <canvas id="c-surv"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Total Bases Required (N·L)</div><div class="kpi-val" id="ck-bp">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Uncovered Fraction e⁻ᶜ</div><div class="kpi-val" id="ck-unc">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">21-mer Survival (1−e)²¹</div><div class="kpi-val" id="ck-s21">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">True Peak Multiplicity</div><div class="kpi-val" id="ck-mul">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove('light-theme', 'dark-theme');
+      if (t === 'light') root.classList.add('light-theme');
+      else if (t === 'dark') root.classList.add('dark-theme');
+      renderAll();
+    }
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme); });
+    try { window.parent.postMessage({ type: 'get-theme' }, '*'); } catch (_) {}
+    const mqDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mqDark && mqDark.addEventListener) {
+      mqDark.addEventListener('change', () => {
+        if (!document.documentElement.classList.contains('light-theme') &&
+            !document.documentElement.classList.contains('dark-theme')) renderAll();
+      });
+    }
+    if (!CSS.supports('accent-color', 'auto')) {
+      document.querySelectorAll('input[type="range"]').forEach(el => {
+        const upd = () => el.style.setProperty('--progress', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+        el.addEventListener('input', upd); upd();
+      });
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === idx)); panels[i].hidden = (i !== idx); });
+      requestAnimationFrame(() => renderAll());
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { const n = (i + 1) % tabs.length; tabs[n].focus(); selectTab(n); }
+        else if (e.key === 'ArrowLeft') { const n = (i - 1 + tabs.length) % tabs.length; tabs[n].focus(); selectTab(n); }
+      });
+    });
+
+    // ---- Exact Binomial Majority-Vote Consensus & Poisson PMF ----
+    function binom(n, k) {
+      if (k < 0 || k > n) return 0;
+      let r = 1;
+      for (let i = 1; i <= Math.min(k, n - k); i++) r = r * (n - i + 1) / i;
+      return r;
+    }
+    function pacbioHiFiError(n, pSingle) {
+      const half = Math.floor(n / 2);
+      let pe = 0;
+      if (n % 2 === 0) pe += 0.5 * binom(n, half) * Math.pow(pSingle, half) * Math.pow(1 - pSingle, half);
+      for (let k = half + 1; k <= n; k++) pe += binom(n, k) * Math.pow(pSingle, k) * Math.pow(1 - pSingle, n - k);
+      return Math.max(1e-12, pe);
+    }
+    function poissonPMF(k, lam) {
+      let logP = -lam + k * Math.log(Math.max(1e-12, lam));
+      for (let i = 2; i <= k; i++) logP -= Math.log(i);
+      return Math.exp(logP);
+    }
+    function kmerSurvival(e, k = 21) { return Math.pow(1 - e, k); }
+
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const RNG = mulberry32(101);
+    const SQ_NOISE = Array.from({ length: 300 }, () => Math.sqrt(-2 * Math.log(Math.max(1e-12, RNG()))) * Math.cos(2 * Math.PI * RNG()));
+
+    function prepCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    let seqMode = 'hom';
+    let genomeBp = 4.64e6;
+    const $ = (id) => document.getElementById(id);
+
+    function renderTab1() {
+      const nPass = +$('s-np').value, eRaw = +$('s-eraw').value / 100;
+      $('v-np').textContent = `${nPass} pass${nPass === 1 ? '' : 'es'}`;
+      $('v-eraw').textContent = `${(eRaw * 100).toFixed(0)}%`;
+
+      // Left: ONT Squiggle
+      const c1 = prepCanvas($('c-sq'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 38, pR = 12, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const seq = seqMode === 'hom' ? 'ACGAAAAAAGCT' : 'ACGTGCATGCTA';
+        const lvlMap = { A: 114, C: 96, G: 81, T: 105 };
+        const durs = [14, 14, 15, 13, 16, 12, 17, 13, 15, 14, 14, 15];
+        const totT = durs.reduce((a, b) => a + b, 0);
+        const xOf = (t) => pL + (t / totT) * pw;
+        const yOf = (pA) => pT + ph - ((pA - 68) / 64) * ph;
+
+        if (seqMode === 'hom') {
+          const hs = durs.slice(0, 3).reduce((a, b) => a + b, 0);
+          const he = durs.slice(0, 9).reduce((a, b) => a + b, 0);
+          ctx.fillStyle = 'rgba(234, 88, 12, 0.14)';
+          ctx.fillRect(xOf(hs), pT, xOf(he) - xOf(hs), ph);
+          ctx.fillStyle = '#ea580c'; ctx.font = 'bold 10.5px system-ui, sans-serif';
+          ctx.fillText('Flat 6-A plateau → dwell jitter causes indels!', xOf(hs) + 4, pT + 14);
+        }
+
+        ctx.strokeStyle = cs.getPropertyValue('--text').trim(); ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        let tCur = 0, nIdx = 0;
+        for (let b = 0; b < seq.length; b++) {
+          const lvl = lvlMap[seq[b]], d = durs[b];
+          for (let k = 0; k < d; k++) {
+            const x = xOf(tCur + k), y = yOf(lvl + SQ_NOISE[nIdx++ % 300] * 1.9);
+            (b === 0 && k === 0) ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.fillStyle = '#2563eb'; ctx.font = 'bold 10px ui-monospace, monospace'; ctx.textAlign = 'center';
+          ctx.fillText(seq[b], xOf(tCur + d / 2), yOf(lvl) - 8);
+          tCur += d;
+        }
+        ctx.textAlign = 'left'; ctx.stroke();
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('130 pA', 2, pT + 8); ctx.fillText('70 pA', 6, pT + ph);
+        ctx.fillText('Translocation Time (POD5 samples @ 4 kHz)', pL + pw / 2 - 96, H - 8);
+      }
+
+      // Right: PacBio HiFi Consensus Curve
+      const pe = pacbioHiFiError(nPass, eRaw);
+      const qn = -10 * Math.log10(pe), q1 = -10 * Math.log10(eRaw);
+      const c2 = prepCanvas($('c-hifi'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 36, pR = 14, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (n) => pL + ((n - 1) / 14) * pw;
+        const yOf = (q) => pT + ph - (Math.min(55, q) / 55) * ph;
+
+        // Q30 HiFi dashed reference
+        const y30 = yOf(30);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pL, y30); ctx.lineTo(pL + pw, y30); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#7c3aed'; ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText('HiFi Q30 (99.9%)', pL + pw - 86, y30 - 5);
+
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let n = 1; n <= 15; n++) {
+          const q = -10 * Math.log10(pacbioHiFiError(n, eRaw));
+          n === 1 ? ctx.moveTo(xOf(n), yOf(q)) : ctx.lineTo(xOf(n), yOf(q));
+        }
+        ctx.stroke();
+        ctx.fillStyle = qn >= 30 ? '#16a34a' : '#ea580c';
+        ctx.beginPath(); ctx.arc(xOf(nPass), yOf(qn), 5.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('Q50', 6, yOf(50) + 3); ctx.fillText('Q30', 6, y30 + 3); ctx.fillText('Q10', 6, yOf(10) + 3);
+        ctx.fillText('1', pL, H - 8); ctx.fillText('Circular SMRTbell Passes n', pL + pw / 2 - 60, H - 8); ctx.fillText('15', pL + pw - 12, H - 8);
+      }
+
+      $('ont-badge').textContent = seqMode === 'hom' ? '6-A Homopolymer (Indel Risk)' : 'Distinct Step Levels';
+      $('ont-badge').className = `badge ${seqMode === 'hom' ? 'warn' : 'ok'}`;
+      $('hifi-badge').textContent = qn >= 30 ? `HiFi Q${qn.toFixed(1)} (≥ Q30!)` : `Q${qn.toFixed(1)} (needs more passes)`;
+      $('hifi-badge').className = `badge ${qn >= 30 ? 'ok' : 'warn'}`;
+      $('lk-q1').textContent = `Q${q1.toFixed(1)}`;
+      $('lk-pe').textContent = pe < 0.001 ? pe.toExponential(2) : `${(pe * 100).toFixed(3)}%`;
+      $('lk-qn').textContent = `Q${qn.toFixed(1)}`;
+      $('lk-qn').style.color = qn >= 30 ? 'var(--ok)' : 'var(--warn)';
+      $('lk-k21').textContent = `${(kmerSurvival(pe, 21) * 100).toFixed(2)}%`;
+    }
+
+    function renderTab2() {
+      const cov = +$('s-cov').value, err = +$('s-err').value / 100;
+      $('v-cov').textContent = `${cov}×`; $('v-err').textContent = `${(err * 100).toFixed(2)}%`;
+      const uncov = Math.exp(-cov);
+      const surv21 = kmerSurvival(err, 21);
+      const trueMult = cov * surv21;
+
+      // Left: Poisson Depth Histogram
+      const c1 = prepCanvas($('c-pois'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 36, pR = 14, pT = 18, pB = 28, pw = W - pL - pR, ph = H - pT - pB;
+        const maxK = Math.max(30, Math.round(cov + 4 * Math.sqrt(cov) + 6));
+        const pmfs = Array.from({ length: maxK + 1 }, (_, k) => poissonPMF(k, cov));
+        const maxP = Math.max(0.05, ...pmfs) * 1.15;
+        const bw = pw / (maxK + 1);
+
+        pmfs.forEach((p, k) => {
+          const bh = (p / maxP) * ph;
+          ctx.fillStyle = k === 0 ? '#dc2626' : (k === 1 ? '#ea580c' : '#2563eb');
+          ctx.fillRect(pL + k * bw + 0.5, pT + ph - bh, Math.max(1.8, bw - 1), bh);
+        });
+        const x2 = pL + 2 * bw;
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x2, pT); ctx.lineTo(x2, pT + ph); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#7c3aed'; ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText('mash -m 2', x2 + 4, pT + 12);
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('0', pL, H - 8); ctx.fillText(`Depth k (mean = ${cov}×)`, pL + pw / 2 - 48, H - 8); ctx.fillText(String(maxK), pL + pw - 14, H - 8);
+      }
+
+      // Right: 21-mer survival curve vs error rate
+      const c2 = prepCanvas($('c-surv'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 38, pR = 14, pT = 18, pB = 28, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (ep) => pL + (ep / 5.0) * pw;
+        const yOf = (s) => pT + ph - s * ph;
+
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let k = 0; k <= 100; k++) {
+          const ep = (k / 100) * 5.0;
+          const s = kmerSurvival(ep / 100, 21);
+          k === 0 ? ctx.moveTo(xOf(ep), yOf(s)) : ctx.lineTo(xOf(ep), yOf(s));
+        }
+        ctx.stroke();
+        ctx.fillStyle = surv21 > 0.75 ? '#16a34a' : (surv21 > 0.50 ? '#d97706' : '#dc2626');
+        ctx.beginPath(); ctx.arc(xOf(err * 100), yOf(surv21), 5.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('100%', 4, pT + 6); ctx.fillText('50%', 8, pT + ph / 2 + 3); ctx.fillText('0%', 12, pT + ph);
+        ctx.fillText('0%', pL, H - 8); ctx.fillText('Per-Base Error Rate e (%)', pL + pw / 2 - 58, H - 8); ctx.fillText('5%', pL + pw - 14, H - 8);
+      }
+
+      const totBp = genomeBp * cov;
+      const fmtBp = (b) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} Gb` : (b >= 1e6 ? `${(b / 1e6).toFixed(1)} Mb` : `${(b / 1e3).toFixed(0)} kb`);
+      $('ck-bp').textContent = fmtBp(totBp);
+      $('ck-unc').textContent = uncov < 1e-4 ? uncov.toExponential(2) : `${(uncov * 100).toFixed(2)}%`;
+      $('ck-s21').textContent = `${(surv21 * 100).toFixed(1)}%`;
+      $('ck-mul').textContent = `${trueMult.toFixed(1)}×`;
+      $('cov-gap-badge').textContent = uncov < 1e-4 ? `e⁻ᶜ = ${uncov.toExponential(1)}` : `Uncovered: ${(uncov * 100).toFixed(2)}%`;
+      $('cov-gap-badge').className = `badge ${uncov < 0.001 ? 'ok' : (uncov < 0.05 ? 'warn' : 'bad')}`;
+      const m2b = $('cov-m2-badge');
+      m2b.textContent = trueMult >= 8 ? 'Clean -m 2 Separation' : (trueMult >= 3 ? 'Marginal for -m 2' : 'Too Low for -m 2!');
+      m2b.className = `badge ${trueMult >= 8 ? 'ok' : (trueMult >= 3 ? 'warn' : 'bad')}`;
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+    $('seq-hom').addEventListener('click', () => { seqMode = 'hom'; $('seq-hom').classList.add('active'); $('seq-mix').classList.remove('active'); renderTab1(); });
+    $('seq-mix').addEventListener('click', () => { seqMode = 'mix'; $('seq-mix').classList.add('active'); $('seq-hom').classList.remove('active'); renderTab1(); });
+    ['s-np', 's-eraw'].forEach(id => $(id).addEventListener('input', renderTab1));
+    ['s-cov', 's-err'].forEach(id => $(id).addEventListener('input', renderTab2));
+    function setOrg(bp, id) { genomeBp = bp; ['org-ebola','org-ecoli','org-human'].forEach(k => $(k).classList.toggle('active', k === id)); renderTab2(); }
+    $('org-ebola').addEventListener('click', () => setOrg(19e3, 'org-ebola'));
+    $('org-ecoli').addEventListener('click', () => setOrg(4.64e6, 'org-ecoli'));
+    $('org-human').addEventListener('click', () => setOrg(3.0e9, 'org-human'));
+
+    new ResizeObserver(renderAll).observe($('c-sq'));
+    renderAll();
+  </script>
+</body>
+</html>
+
