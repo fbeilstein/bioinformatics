@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Orbitrap MS/MS Peptide Decoder &amp; Radiometric Fossil Clock Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 155px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.6px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.4px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+
+    canvas { width: 100%; height: 278px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.5px; color: var(--muted); }
+    .kpi-val { font-size: 12.8px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Proteomics and radiometric calibration labs">
+    <button type="button" role="tab" id="tab-ms" aria-selected="true">1. Orbitrap MS/MS b/y-Ion Peptide Decoder</button>
+    <button type="button" role="tab" id="tab-rad" aria-selected="false">2. Radiometric Dating &amp; Fossil Attenuation Bias</button>
+  </div>
+
+  <!-- TAB 1: Orbitrap MS/MS Decoder -->
+  <div role="tabpanel" id="panel-ms" aria-labelledby="tab-ms">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Swiss-Prot peptide presets">
+        <button type="button" class="btn active" id="pep-hba">HBA1 WT (MFLSFPTTK)</button>
+        <button type="button" class="btn" id="pep-mut">HBA1 Ortholog F5→V (MFLSVPTTK)</button>
+        <button type="button" class="btn" id="pep-cyc">CYCS (TGPNLHGLFGR)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>Inspect Cleavage Site k</span><span class="ctrl-val" id="v-cut">Bond 4</span></span>
+        <input type="range" id="s-cut" min="1" max="8" step="1" value="4"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>MS2 Fragment Spectrum (Blue = b-ions, Red = y-ions · Click Peak)</span>
+          <span class="badge ok" id="ms-badge">Swiss-Prot Verified</span>
+        </div>
+        <canvas id="c-ms2" style="cursor:pointer;"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Peptide Cleavage &amp; Monoisotopic Δ(m/z) Readout</span>
+          <span class="badge" id="cut-badge">b₄ / y₅ pair</span>
+        </div>
+        <canvas id="c-lad"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Precursor [M+H]⁺</div><div class="kpi-val" id="mk-mh">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Selected b_k Ion</div><div class="kpi-val" id="mk-b">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Complementary y_(n−k)</div><div class="kpi-val" id="mk-y">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Δm vs. Human HBA1</div><div class="kpi-val" id="mk-dm">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Radiometric Dating & Fossil Uncertainty -->
+  <div role="tabpanel" id="panel-rad" aria-labelledby="tab-rad" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Radiometric isotope clock">
+        <button type="button" class="btn active" id="iso-u">²³⁸U → ²⁰⁶Pb (4.468 Gyr)</button>
+        <button type="button" class="btn" id="iso-k">⁴⁰K → ⁴⁰Ar (1.248 Gyr)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>Measured D/P Ratio</span><span class="ctrl-val" id="v-dp">6.0%</span></span>
+        <input type="range" id="s-dp" min="0.5" max="42.0" step="0.5" value="6.0"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Fossil Age Uncertainty σ_t</span><span class="ctrl-val" id="v-sig">12%</span></span>
+        <input type="range" id="s-sig" min="0" max="30" step="1" value="12"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Radiometric Accumulation Curve D/P = e^(λt) − 1</span>
+          <span class="badge ok" id="rad-badge">t = 375 MYA</span>
+        </div>
+        <canvas id="c-rad"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>OLS Molecular Clock Attenuation Bias Under Fossil Error</span>
+          <span class="badge warn" id="clk-badge">Slope Attenuated</span>
+        </div>
+        <canvas id="c-clk"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Radiometric Age t</div><div class="kpi-val" id="rk-t">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">True Clock Slope 2r</div><div class="kpi-val" id="rk-btrue">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Noisy OLS Slope β̂₁</div><div class="kpi-val" id="rk-bhat">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Clock Fit R²</div><div class="kpi-val" id="rk-r2">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove('light-theme', 'dark-theme');
+      if (t === 'light') root.classList.add('light-theme');
+      else if (t === 'dark') root.classList.add('dark-theme');
+      renderAll();
+    }
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme); });
+    try { window.parent.postMessage({ type: 'get-theme' }, '*'); } catch (_) {}
+    const mqDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mqDark && mqDark.addEventListener) {
+      mqDark.addEventListener('change', () => {
+        if (!document.documentElement.classList.contains('light-theme') &&
+            !document.documentElement.classList.contains('dark-theme')) renderAll();
+      });
+    }
+    if (!CSS.supports('accent-color', 'auto')) {
+      document.querySelectorAll('input[type="range"]').forEach(el => {
+        const upd = () => el.style.setProperty('--progress', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+        el.addEventListener('input', upd); upd();
+      });
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === idx)); panels[i].hidden = (i !== idx); });
+      requestAnimationFrame(() => renderAll());
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { const n = (i + 1) % tabs.length; tabs[n].focus(); selectTab(n); }
+        else if (e.key === 'ArrowLeft') { const n = (i - 1 + tabs.length) % tabs.length; tabs[n].focus(); selectTab(n); }
+      });
+    });
+
+    // ---- Exact Physical Models (cross-checked against generate_part2_figures.py) ----
+    const AA_MASS = {
+      G: 57.021464, A: 71.037114, S: 87.032028, P: 97.052764,
+      V: 99.068414, T: 101.047679, C: 103.009185, I: 113.084064,
+      L: 113.084064, N: 114.042927, D: 115.026943, Q: 128.058578,
+      K: 128.094963, E: 129.042593, M: 131.040485, H: 137.058912,
+      F: 147.068414, R: 156.101111, Y: 163.063329, W: 186.079313
+    };
+    const PROTON_MASS = 1.007276;
+    const H2O_MASS = 18.010565;
+    const HALF_LIFE = { U238_Pb206: 4468.0, K40_Ar40: 1248.0 };
+
+    function peptideBYIons(seq) {
+      const b = [], y = [];
+      let acc = PROTON_MASS;
+      for (let i = 0; i < seq.length - 1; i++) { acc += AA_MASS[seq[i]]; b.push(acc); }
+      acc = H2O_MASS + PROTON_MASS;
+      for (let i = seq.length - 1; i > 0; i--) { acc += AA_MASS[seq[i]]; y.push(acc); }
+      const mh = H2O_MASS + PROTON_MASS + [...seq].reduce((s, ch) => s + AA_MASS[ch], 0);
+      return { b, y, mh };
+    }
+
+    function radiometricAge(dpRatio, system = 'U238_Pb206') {
+      const lam = Math.LN2 / HALF_LIFE[system];
+      return Math.log(1.0 + dpRatio) / lam;
+    }
+
+    function olsFit(xs, ys) {
+      const n = xs.length;
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let sxx = 0, syy = 0, sxy = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx, dy = ys[i] - my;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+      }
+      const slope = sxx > 0 ? sxy / sxx : 0;
+      const intercept = my - slope * mx;
+      const r2 = (sxx > 0 && syy > 0) ? (sxy * sxy) / (sxx * syy) : 1;
+      return { slope, intercept, r2 };
+    }
+
+    // Practice 2 HBA1 vertebrate divergence anchors (MYA, Poisson distance d)
+    // Deterministic perturbation signs chosen so fossil error inflates Var(t) cleanly -> attenuation bias
+    const CLOCK_PTS = [
+      { sp: 'Chimp',     t: 6.4,   d: 0.000, z: -0.8 },
+      { sp: 'Macaque',   t: 29.0,  d: 0.036, z:  1.1 },
+      { sp: 'Mouse',     t: 87.0,  d: 0.148, z: -1.1 },
+      { sp: 'Cow',       t: 94.0,  d: 0.130, z:  1.2 },
+      { sp: 'Chicken',   t: 319.0, d: 0.365, z:  1.15 },
+      { sp: 'Frog',      t: 352.0, d: 0.515, z: -0.95 },
+      { sp: 'Zebrafish', t: 429.0, d: 0.655, z:  0.85 }
+    ];
+
+    function prepCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    let pepKey = 'hba';
+    let isoKey = 'U238_Pb206';
+    const PEPS = {
+      hba: { seq: 'MFLSFPTTK',   label: 'Human HBA1 (P69905)' },
+      mut: { seq: 'MFLSVPTTK',   label: 'Ortholog HBA1 F5→V' },
+      cyc: { seq: 'TGPNLHGLFGR', label: 'Human CYCS (P99999)' }
+    };
+    const $ = (id) => document.getElementById(id);
+    let lastPeaks = [];
+
+    function renderTab1() {
+      const p = PEPS[pepKey];
+      const maxCut = p.seq.length - 1;
+      $('s-cut').max = String(maxCut);
+      if (+$('s-cut').value > maxCut) $('s-cut').value = String(maxCut);
+      const cut = +$('s-cut').value;
+      $('v-cut').textContent = `Bond ${cut} / ${maxCut}`;
+
+      const ions = peptideBYIons(p.seq);
+      const wtHba = peptideBYIons(PEPS.hba.seq);
+      const selB = ions.b[cut - 1];
+      const yIdx = p.seq.length - cut; // 1-based y index
+      const selY = ions.y[yIdx - 1];
+
+      // Left: MS2 spectrum
+      const c1 = prepCanvas($('c-ms2'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 36, pR = 14, pT = 22, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const minM = 80, maxM = Math.max(1120, ions.mh + 40);
+        const xOf = (mz) => pL + ((mz - minM) / (maxM - minM)) * pw;
+        const yOf = (h) => pT + ph - (h / 100) * ph;
+
+        lastPeaks = [];
+        ions.b.forEach((mz, i) => {
+          const k = i + 1;
+          const h = 48 + ((i * 19) % 34);
+          const isSel = k === cut;
+          const x = xOf(mz);
+          ctx.strokeStyle = isSel ? '#7c3aed' : '#2563eb';
+          ctx.lineWidth = isSel ? 3.2 : 1.9;
+          ctx.beginPath(); ctx.moveTo(x, pT + ph); ctx.lineTo(x, yOf(h)); ctx.stroke();
+          ctx.fillStyle = isSel ? '#7c3aed' : '#2563eb'; ctx.font = isSel ? 'bold 10.5px ui-monospace, monospace' : '9.5px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`b${k}`, x, yOf(h) - 4);
+          lastPeaks.push({ x, cut: k });
+        });
+        ions.y.forEach((mz, i) => {
+          const k = i + 1;
+          const h = 58 + ((i * 23) % 34);
+          const isSel = k === yIdx;
+          const x = xOf(mz);
+          ctx.strokeStyle = isSel ? '#7c3aed' : '#dc2626';
+          ctx.lineWidth = isSel ? 3.2 : 2.1;
+          ctx.beginPath(); ctx.moveTo(x, pT + ph); ctx.lineTo(x, yOf(h)); ctx.stroke();
+          ctx.fillStyle = isSel ? '#7c3aed' : '#dc2626'; ctx.font = isSel ? 'bold 10.5px ui-monospace, monospace' : '9.5px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`y${k}`, x, yOf(h) - 4);
+          lastPeaks.push({ x, cut: p.seq.length - k });
+        });
+        ctx.textAlign = 'left';
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('100%', 4, pT + 6); ctx.fillText('0%', 12, pT + ph);
+        ctx.fillText(`${minM}`, pL, H - 8); ctx.fillText('m/z (Th, monoisotopic [M+H]⁺)', pL + pw / 2 - 70, H - 8); ctx.fillText(`${Math.round(maxM)}`, pL + pw - 26, H - 8);
+      }
+
+      // Right: Sequence cleavage diagram & mass readout
+      const c2 = prepCanvas($('c-lad'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+
+        const n = p.seq.length;
+        const padX = 16;
+        const boxW = Math.min(34, (W - padX * 2) / n - 4);
+        const step = (W - padX * 2) / n;
+        const midY = 104;
+
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillText(`N-term →  ${p.label}  → C-term`, 16, 28);
+
+        for (let i = 0; i < n; i++) {
+          const x = padX + i * step + (step - boxW) / 2;
+          const isLeft = i < cut;
+          const isMut = pepKey === 'mut' && i === 4;
+          ctx.fillStyle = isMut ? 'rgba(124, 58, 237, 0.22)' : (isLeft ? 'rgba(37, 99, 235, 0.16)' : 'rgba(220, 38, 38, 0.16)');
+          ctx.strokeStyle = isMut ? '#7c3aed' : (isLeft ? '#2563eb' : '#dc2626');
+          ctx.lineWidth = isMut ? 2.2 : 1.4;
+          ctx.fillRect(x, midY, boxW, 38); ctx.strokeRect(x, midY, boxW, 38);
+          ctx.fillStyle = cs.getPropertyValue('--text').trim(); ctx.font = 'bold 15px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.seq[i], x + boxW / 2, midY + 24);
+          ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '9px ui-monospace, monospace';
+          ctx.fillText(AA_MASS[p.seq[i]].toFixed(1), x + boxW / 2, midY + 52);
+        }
+        // Draw cleavage scissor bar
+        const cx = padX + cut * step;
+        ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, midY - 26); ctx.lineTo(cx, midY + 66); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#7c3aed'; ctx.font = 'bold 11px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`✂ Bond ${cut}`, cx, midY - 32);
+
+        // b and y fragment summary boxes below
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#2563eb'; ctx.font = 'bold 11.5px ui-monospace, monospace';
+        ctx.fillText(`b${cut} (${p.seq.slice(0, cut)}): ${selB.toFixed(2)} m/z`, 16, 206);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillText(`y${yIdx} (${p.seq.slice(cut)}): ${selY.toFixed(2)} m/z`, 16, 230);
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10.5px system-ui, sans-serif';
+        ctx.fillText(`Exact identity check: b${cut} + y${yIdx} − H⁺ = ${(selB + selY - PROTON_MASS).toFixed(2)} Da`, 16, 256);
+      }
+
+      $('cut-badge').textContent = `b${cut} / y${yIdx} pair`;
+      $('mk-mh').textContent = `${ions.mh.toFixed(2)} Da`;
+      $('mk-b').textContent = `b${cut} = ${selB.toFixed(2)}`;
+      $('mk-y').textContent = `y${yIdx} = ${selY.toFixed(2)}`;
+      const dm = ions.mh - wtHba.mh;
+      $('mk-dm').textContent = pepKey === 'cyc' ? 'Different gene' : (Math.abs(dm) < 1e-4 ? '0.00 Da (WT)' : `${dm.toFixed(2)} Da`);
+    }
+
+    function renderTab2() {
+      const dp = +$('s-dp').value / 100;
+      const sigPct = +$('s-sig').value / 100;
+      $('v-dp').textContent = `${(dp * 100).toFixed(1)}%`;
+      $('v-sig').textContent = `±${Math.round(sigPct * 100)}%`;
+
+      const ageMya = radiometricAge(dp, isoKey);
+
+      // Left: Radiometric decay curve
+      const c1 = prepCanvas($('c-rad'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 40, pR = 14, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const maxT = isoKey === 'U238_Pb206' ? 2400 : 750;
+        const maxDP = 0.46;
+        const xOf = (t) => pL + (Math.min(maxT, t) / maxT) * pw;
+        const yOf = (r) => pT + ph - (Math.min(maxDP, r) / maxDP) * ph;
+        const lam = Math.LN2 / HALF_LIFE[isoKey];
+
+        ctx.strokeStyle = isoKey === 'U238_Pb206' ? '#2563eb' : '#ea580c'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let k = 0; k <= 100; k++) {
+          const t = (k / 100) * maxT;
+          const r = Math.exp(lam * t) - 1;
+          k === 0 ? ctx.moveTo(xOf(t), yOf(r)) : ctx.lineTo(xOf(t), yOf(r));
+        }
+        ctx.stroke();
+
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pL, yOf(dp)); ctx.lineTo(xOf(ageMya), yOf(dp)); ctx.lineTo(xOf(ageMya), pT + ph); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.arc(xOf(ageMya), yOf(dp), 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('45%', 6, yOf(0.45) + 3); ctx.fillText('20%', 6, yOf(0.20) + 3); ctx.fillText('0%', 12, pT + ph);
+        ctx.fillText('0', pL, H - 8); ctx.fillText('Geological Age t (MYA)', pL + pw / 2 - 52, H - 8); ctx.fillText(`${maxT}`, pL + pw - 26, H - 8);
+      }
+
+      // Right: OLS Clock Attenuation Bias
+      const trueFit = olsFit(CLOCK_PTS.map(p => p.t), CLOCK_PTS.map(p => p.d));
+      const noisyTs = CLOCK_PTS.map(p => Math.max(1, p.t * (1 + sigPct * p.z)));
+      const noisyFit = olsFit(noisyTs, CLOCK_PTS.map(p => p.d));
+
+      const c2 = prepCanvas($('c-clk'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 38, pR = 14, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (t) => pL + (Math.min(550, t) / 550) * pw;
+        const yOf = (d) => pT + ph - (Math.min(0.80, d) / 0.80) * ph;
+
+        // True regression dashed
+        ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(xOf(0), yOf(trueFit.intercept)); ctx.lineTo(xOf(520), yOf(trueFit.intercept + trueFit.slope * 520)); ctx.stroke(); ctx.restore();
+        // Noisy OLS solid
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(xOf(0), yOf(noisyFit.intercept)); ctx.lineTo(xOf(520), yOf(noisyFit.intercept + noisyFit.slope * 520)); ctx.stroke();
+
+        CLOCK_PTS.forEach((p, i) => {
+          const x0 = xOf(p.t), x1 = xOf(noisyTs[i]), y = yOf(p.d);
+          if (sigPct > 0) {
+            ctx.strokeStyle = 'rgba(220, 38, 38, 0.45)'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          }
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath(); ctx.arc(x1, y, 4.6, 0, Math.PI * 2); ctx.fill();
+        });
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('0.8', 10, pT + 6); ctx.fillText('0.4', 10, pT + ph / 2 + 3); ctx.fillText('0', 18, pT + ph);
+        ctx.fillText('0', pL, H - 8); ctx.fillText('Fossil Calibration Age (MYA)', pL + pw / 2 - 60, H - 8); ctx.fillText('550', pL + pw - 20, H - 8);
+        ctx.fillStyle = '#16a34a'; ctx.fillText('-- Exact fossil t', pL + 10, pT + 14);
+        ctx.fillStyle = '#dc2626'; ctx.fillText('─ Noisy OLS fit', pL + 106, pT + 14);
+      }
+
+      const atten = ((noisyFit.slope - trueFit.slope) / trueFit.slope) * 100;
+      $('rad-badge').textContent = `t = ${ageMya.toFixed(0)} MYA`;
+      $('clk-badge').textContent = sigPct === 0 ? 'Unbiased Fit' : `Slope ${atten.toFixed(1)}%`;
+      $('clk-badge').className = `badge ${Math.abs(atten) < 5 ? 'ok' : 'warn'}`;
+      $('rk-t').textContent = `${ageMya.toFixed(1)} MYA`;
+      $('rk-btrue').textContent = `${(trueFit.slope * 1e3).toFixed(2)}×10⁻³`;
+      $('rk-bhat').textContent = `${(noisyFit.slope * 1e3).toFixed(2)}×10⁻³`;
+      $('rk-r2').textContent = noisyFit.r2.toFixed(3);
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+    $('s-cut').addEventListener('input', renderTab1);
+    function setPep(key, id) { pepKey = key; ['pep-hba', 'pep-mut', 'pep-cyc'].forEach(k => $(k).classList.toggle('active', k === id)); renderTab1(); }
+    $('pep-hba').addEventListener('click', () => setPep('hba', 'pep-hba'));
+    $('pep-mut').addEventListener('click', () => setPep('mut', 'pep-mut'));
+    $('pep-cyc').addEventListener('click', () => setPep('cyc', 'pep-cyc'));
+    $('c-ms2').addEventListener('click', (e) => {
+      if (!lastPeaks.length) return;
+      const rect = $('c-ms2').getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      let best = lastPeaks[0], bd = Infinity;
+      lastPeaks.forEach(pk => { const d = Math.abs(pk.x - mx); if (d < bd) { bd = d; best = pk; } });
+      if (bd < 24) { $('s-cut').value = String(best.cut); renderTab1(); }
+    });
+
+    ['s-dp', 's-sig'].forEach(id => $(id).addEventListener('input', renderTab2));
+    $('iso-u').addEventListener('click', () => { isoKey = 'U238_Pb206'; $('iso-u').classList.add('active'); $('iso-k').classList.remove('active'); renderTab2(); });
+    $('iso-k').addEventListener('click', () => { isoKey = 'K40_Ar40'; $('iso-k').classList.add('active'); $('iso-u').classList.remove('active'); renderTab2(); });
+
+    new ResizeObserver(renderAll).observe($('c-ms2'));
+    renderAll();
+  </script>
+</body>
+</html>
