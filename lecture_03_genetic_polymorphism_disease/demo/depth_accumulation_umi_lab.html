@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Clinical Depth Accumulation &amp; UMI Duplex Error-Floor Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 140px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.6px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.4px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 278px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.5px; color: var(--muted); }
+    .kpi-val { font-size: 13px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Depth planner and UMI labs">
+    <button type="button" role="tab" id="tab-dp" aria-selected="true">1. Clinical Coverage Planner (WGS Poisson vs. WES Fold-80)</button>
+    <button type="button" role="tab" id="tab-umi" aria-selected="false">2. UMI &amp; Duplex Consensus Somatic Detection Lab</button>
+  </div>
+
+  <!-- TAB 1: WGS vs WES Coverage Planner -->
+  <div role="tabpanel" id="panel-dp" aria-labelledby="tab-dp">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Assay presets">
+        <button type="button" class="btn" id="pr-wgs">30× WGS (3 Gb)</button>
+        <button type="button" class="btn active" id="pr-wes">100× WES (40 Mb)</button>
+        <button type="button" class="btn" id="pr-pan">200× Panel (2 Mb)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>Mean Target Depth</span><span class="ctrl-val" id="v-dp">100×</span></span>
+        <input type="range" id="s-dp" min="15" max="220" step="5" value="100"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>WES Fold-80 Uniformity</span><span class="ctrl-val" id="v-f80">1.75</span></span>
+        <input type="range" id="s-f80" min="1.20" max="2.50" step="0.05" value="1.75"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>On-Target Rate</span><span class="ctrl-val" id="v-ont">75%</span></span>
+        <input type="range" id="s-ont" min="50" max="95" step="5" value="75"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Depth Distribution: Ideal Poisson vs. Overdispersed WES</span>
+          <span class="badge ok" id="dp-badge">≥20×: —</span>
+        </div>
+        <canvas id="c-dist"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Clinical Target Bases Clearing ≥ 20× vs. Mean Depth</span>
+          <span class="badge" id="gb-badge">Raw Seq: —</span>
+        </div>
+        <canvas id="c-curve"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">WGS Poisson (≥ 20×)</div><div class="kpi-val" id="dk-wgs">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">WES Overdispersed (≥ 20×)</div><div class="kpi-val" id="dk-wes">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Clinical Target Footprint</div><div class="kpi-val" id="dk-fp">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Raw Sequencing Needed</div><div class="kpi-val" id="dk-gb">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: UMI & Duplex Consensus Error Floor -->
+  <div role="tabpanel" id="panel-umi" aria-labelledby="tab-umi" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Consensus chemistry">
+        <button type="button" class="btn" id="u-raw">Raw SBS (Q30: 10⁻³)</button>
+        <button type="button" class="btn" id="u-sscs">Single-Strand UMI (Q50: 10⁻⁵)</button>
+        <button type="button" class="btn active" id="u-dcs">Duplex UMI (Q70: 10⁻⁷)</button>
+      </div>
+      <label class="ctrl"><span class="ctrl-top"><span>True VAF (log)</span><span class="ctrl-val" id="v-vaf">0.20%</span></span>
+        <input type="range" id="s-vaf" min="-3.0" max="-0.3" step="0.05" value="-2.70"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Unique Molecular Depth</span><span class="ctrl-val" id="v-ud">2,500×</span></span>
+        <input type="range" id="s-ud" min="100" max="10000" step="100" value="2500"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>True Variant Signal vs. Sequencing Error Floor (Log)</span>
+          <span class="badge ok" id="umi-badge">Detectable ✓</span>
+        </div>
+        <canvas id="c-umi"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Expected True Mutant Molecules vs. False Error Reads</span>
+          <span class="badge" id="snr-badge">SNR: —</span>
+        </div>
+        <canvas id="c-cnt"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Chemistry Error Floor</div><div class="kpi-val" id="uk-err">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Expected True ALT Mols</div><div class="kpi-val" id="uk-sig">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Expected Error Reads</div><div class="kpi-val" id="uk-noi">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Signal-to-Noise (SNR)</div><div class="kpi-val" id="uk-snr">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove('light-theme', 'dark-theme');
+      if (t === 'light') root.classList.add('light-theme');
+      else if (t === 'dark') root.classList.add('dark-theme');
+      renderAll();
+    }
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme); });
+    try { window.parent.postMessage({ type: 'get-theme' }, '*'); } catch (_) {}
+    const mqDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mqDark && mqDark.addEventListener) {
+      mqDark.addEventListener('change', () => {
+        if (!document.documentElement.classList.contains('light-theme') &&
+            !document.documentElement.classList.contains('dark-theme')) renderAll();
+      });
+    }
+    if (!CSS.supports('accent-color', 'auto')) {
+      document.querySelectorAll('input[type="range"]').forEach(el => {
+        const upd = () => el.style.setProperty('--progress', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+        el.addEventListener('input', upd); upd();
+      });
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === idx)); panels[i].hidden = (i !== idx); });
+      requestAnimationFrame(() => renderAll());
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { const n = (i + 1) % tabs.length; tabs[n].focus(); selectTab(n); }
+        else if (e.key === 'ArrowLeft') { const n = (i - 1 + tabs.length) % tabs.length; tabs[n].focus(); selectTab(n); }
+      });
+    });
+
+    // ---- Exact Math (cross-checked against scipy.stats.poisson / nbinom) ----
+    function logGamma(z) {
+      // Lanczos approximation (accurate to < 1e-14 for z > 0)
+      const g = 7;
+      const p = [
+        0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+        771.32342877765313, -176.61502916214059, 12.507343278686905,
+        -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+      ];
+      if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+      z -= 1;
+      let x = p[0];
+      for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
+      const t = z + g + 0.5;
+      return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+    }
+
+    function nbParamsFromFold80(meanDepth, fold80) {
+      const r = Math.pow(1.15 / Math.max(0.12, fold80 - 1.0), 2);
+      const p = r / (r + meanDepth);
+      return { r, p };
+    }
+    function nbPMF(k, r, p) {
+      const logP = logGamma(k + r) - logGamma(r) - logGamma(k + 1) + r * Math.log(p) + k * Math.log(1 - p);
+      return Math.exp(logP);
+    }
+    function poissonPMF(k, lam) {
+      return Math.exp(-lam + k * Math.log(Math.max(1e-12, lam)) - logGamma(k + 1));
+    }
+    function nbTailGe(kMin, meanDepth, fold80) {
+      const { r, p } = nbParamsFromFold80(meanDepth, fold80);
+      let cdf = 0;
+      for (let k = 0; k < kMin; k++) cdf += nbPMF(k, r, p);
+      return Math.max(0, Math.min(1, 1 - cdf));
+    }
+    function poissonTailGe(kMin, meanDepth) {
+      let cdf = 0;
+      for (let k = 0; k < kMin; k++) cdf += poissonPMF(k, meanDepth);
+      return Math.max(0, Math.min(1, 1 - cdf));
+    }
+
+    function prepCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    let footprintMb = 40.0;
+    let umiMode = 'dcs';
+    const UMI_ERR = { raw: 1e-3, sscs: 1e-5, dcs: 1e-7 };
+    const $ = (id) => document.getElementById(id);
+
+    function renderTab1() {
+      const dp = +$('s-dp').value, f80 = +$('s-f80').value, ont = +$('s-ont').value / 100;
+      $('v-dp').textContent = `${dp}×`; $('v-f80').textContent = f80.toFixed(2); $('v-ont').textContent = `${Math.round(ont * 100)}%`;
+
+      const pctWgs = poissonTailGe(20, dp) * 100;
+      const pctWes = nbTailGe(20, dp, f80) * 100;
+      const rawGb = (footprintMb * dp) / (1000.0 * (footprintMb >= 1000 ? 0.95 : ont));
+      const { r, p } = nbParamsFromFold80(dp, f80);
+
+      // Left: Poisson vs NB depth curves
+      const c1 = prepCanvas($('c-dist'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 36, pR = 14, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const maxK = Math.max(120, Math.round(dp * 2.2));
+        const pois = [], nb = [];
+        for (let k = 0; k <= maxK; k++) { pois.push(poissonPMF(k, dp)); nb.push(nbPMF(k, r, p)); }
+        const maxP = Math.max(...pois, ...nb, 0.01) * 1.15;
+        const xOf = (k) => pL + (k / maxK) * pw;
+        const yOf = (v) => pT + ph - (v / maxP) * ph;
+
+        // Fill WES < 20x red dropout tail
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.24)';
+        ctx.beginPath(); ctx.moveTo(xOf(0), pT + ph);
+        for (let k = 0; k <= Math.min(20, maxK); k++) ctx.lineTo(xOf(k), yOf(nb[k]));
+        ctx.lineTo(xOf(Math.min(20, maxK)), pT + ph); ctx.closePath(); ctx.fill();
+
+        const draw = (arr, col, dash = []) => {
+          ctx.save(); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = 2.3;
+          ctx.beginPath(); arr.forEach((v, k) => k === 0 ? ctx.moveTo(xOf(k), yOf(v)) : ctx.lineTo(xOf(k), yOf(v)));
+          ctx.stroke(); ctx.restore();
+        };
+        draw(pois, '#16a34a', [4, 3]);
+        draw(nb, '#2563eb');
+
+        const x20 = xOf(20);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x20, pT); ctx.lineTo(x20, pT + ph); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#7c3aed'; ctx.font = 'bold 9.8px system-ui, sans-serif';
+        ctx.fillText('DP=20×', x20 + 3, pT + 12);
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = '#16a34a'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText('-- Poisson', pL + pw - 135, pT + 14);
+        ctx.fillStyle = '#2563eb'; ctx.fillText('─ WES NB', pL + pw - 68, pT + 14);
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim();
+        ctx.fillText('0', pL, H - 8); ctx.fillText('Depth k (×)', pL + pw / 2 - 26, H - 8); ctx.fillText(`${maxK}×`, pL + pw - 26, H - 8);
+      }
+
+      // Right: % clearing >= 20x vs mean depth
+      const c2 = prepCanvas($('c-curve'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 38, pR = 14, pT = 18, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (d) => pL + ((d - 15) / 205) * pw;
+        const yOf = (pct) => pT + ph - (pct / 100) * ph;
+
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7c3aed';
+        ctx.beginPath(); ctx.moveTo(pL, yOf(95)); ctx.lineTo(pL + pw, yOf(95)); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#7c3aed'; ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.fillText('95% clinical target', pL + pw - 96, yOf(95) - 4);
+
+        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.0; ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let d = 15; d <= 220; d += 5) {
+          const v = poissonTailGe(20, d) * 100;
+          d === 15 ? ctx.moveTo(xOf(d), yOf(v)) : ctx.lineTo(xOf(d), yOf(v));
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let d = 15; d <= 220; d += 5) {
+          const v = nbTailGe(20, d) * 100;
+          d === 15 ? ctx.moveTo(xOf(d), yOf(v)) : ctx.lineTo(xOf(d), yOf(v));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = pctWes >= 95 ? '#16a34a' : (pctWes >= 80 ? '#d97706' : '#dc2626');
+        ctx.beginPath(); ctx.arc(xOf(dp), yOf(pctWes), 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('100%', 4, pT + 6); ctx.fillText('50%', 8, pT + ph / 2 + 3); ctx.fillText('0%', 14, pT + ph);
+        ctx.fillText('15×', pL, H - 8); ctx.fillText('Mean Target Depth', pL + pw / 2 - 42, H - 8); ctx.fillText('220×', pL + pw - 24, H - 8);
+      }
+
+      $('dp-badge').textContent = `WES ≥20×: ${pctWes.toFixed(1)}%`;
+      $('dp-badge').className = `badge ${pctWes >= 95 ? 'ok' : (pctWes >= 80 ? 'warn' : 'bad')}`;
+      $('gb-badge').textContent = `Raw: ${rawGb.toFixed(1)} Gb`;
+      $('dk-wgs').textContent = `${pctWgs.toFixed(1)}%`;
+      $('dk-wes').textContent = `${pctWes.toFixed(1)}%`;
+      $('dk-wes').style.color = pctWes >= 95 ? 'var(--ok)' : (pctWes >= 80 ? 'var(--warn)' : 'var(--bad)');
+      $('dk-fp').textContent = footprintMb >= 1000 ? `${(footprintMb / 1000).toFixed(1)} Gb` : `${footprintMb} Mb`;
+      $('dk-gb').textContent = `${rawGb.toFixed(2)} Gb`;
+    }
+
+    function renderTab2() {
+      const vaf = Math.pow(10, +$('s-vaf').value);
+      const ud = +$('s-ud').value;
+      const err = UMI_ERR[umiMode];
+      $('v-vaf').textContent = vaf >= 0.01 ? `${(vaf * 100).toFixed(1)}%` : `${(vaf * 100).toFixed(2)}%`;
+      $('v-ud').textContent = `${ud.toLocaleString()}×`;
+
+      const expSig = ud * vaf;
+      const expNoi = ud * err;
+      const snr = vaf / err;
+      const detectable = snr >= 10 && expSig >= 3;
+
+      // Left: Log bar chart comparing 3 error floors vs VAF horizon
+      const c1 = prepCanvas($('c-umi'));
+      if (c1) {
+        const { ctx, W, H } = c1;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 44, pR = 14, pT = 18, pB = 30, pw = W - pL - pR, ph = H - pT - pB;
+        const yOf = (val) => pT + ph - ((Math.log10(Math.max(2e-8, val)) - Math.log10(2e-8)) / (Math.log10(1.0) - Math.log10(2e-8))) * ph;
+
+        const modes = [
+          { k: 'raw',  lbl: 'Raw Q30',  e: 1e-3, col: '#dc2626' },
+          { k: 'sscs', lbl: 'SSCS UMI', e: 1e-5, col: '#d97706' },
+          { k: 'dcs',  lbl: 'Duplex',   e: 1e-7, col: '#16a34a' }
+        ];
+        const bw = pw / 5;
+        modes.forEach((m, i) => {
+          const x = pL + (i * 1.65 + 0.35) * bw;
+          const y = yOf(m.e);
+          ctx.fillStyle = m.col; ctx.globalAlpha = m.k === umiMode ? 0.92 : 0.32;
+          ctx.fillRect(x, y, bw, pT + ph - y);
+          ctx.globalAlpha = 1.0;
+          if (m.k === umiMode) { ctx.strokeStyle = cs.getPropertyValue('--text').trim(); ctx.lineWidth = 2.0; ctx.strokeRect(x, y, bw, pT + ph - y); }
+          ctx.fillStyle = cs.getPropertyValue('--text').trim(); ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(m.lbl, x + bw / 2, H - 10);
+        });
+        ctx.textAlign = 'left';
+
+        const yv = yOf(vaf);
+        ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(pL, yv); ctx.lineTo(pL + pw, yv); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#2563eb'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillText(`True VAF = ${(vaf * 100).toFixed(2)}%`, pL + 8, Math.max(pT + 12, yv - 5));
+
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '9.5px ui-monospace, monospace';
+        ctx.fillText('10⁰', 8, yOf(1) + 3); ctx.fillText('10⁻³', 6, yOf(1e-3) + 3); ctx.fillText('10⁻⁵', 6, yOf(1e-5) + 3); ctx.fillText('10⁻⁷', 6, yOf(1e-7) + 3);
+      }
+
+      // Right: Expected True Mutant Reads vs False Error Reads
+      const c2 = prepCanvas($('c-cnt'));
+      if (c2) {
+        const { ctx, W, H } = c2;
+        const cs = getComputedStyle(document.documentElement);
+        ctx.fillStyle = cs.getPropertyValue('--bg').trim(); ctx.fillRect(0, 0, W, H);
+        const pL = 44, pR = 16, pT = 22, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
+        const maxV = Math.max(10, expSig, expNoi) * 1.25;
+        const bw = pw / 3.4;
+
+        const items = [
+          { lbl: 'True Mutant Mols', val: expSig, col: '#2563eb' },
+          { lbl: 'False Error Reads', val: expNoi, col: '#dc2626' }
+        ];
+        items.forEach((it, i) => {
+          const x = pL + (i * 1.6 + 0.35) * bw;
+          const bh = Math.max(2, (Math.log10(1 + it.val) / Math.log10(1 + maxV)) * ph);
+          ctx.fillStyle = it.col;
+          ctx.fillRect(x, pT + ph - bh, bw, bh);
+          ctx.fillStyle = cs.getPropertyValue('--text').trim(); ctx.font = 'bold 11px ui-monospace, monospace'; ctx.textAlign = 'center';
+          const vTxt = it.val < 0.01 ? it.val.toExponential(1) : it.val.toFixed(1);
+          ctx.fillText(vTxt, x + bw / 2, pT + ph - bh - 6);
+          ctx.font = '10.5px system-ui, sans-serif';
+          ctx.fillText(it.lbl, x + bw / 2, H - 12);
+        });
+        ctx.textAlign = 'left';
+        ctx.strokeStyle = cs.getPropertyValue('--border').trim();
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, pT + ph); ctx.lineTo(pL + pw, pT + ph); ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--muted').trim(); ctx.font = '9.8px system-ui, sans-serif';
+        ctx.fillText('Log₁₀(1 + count) scale', pL + 6, pT + 10);
+      }
+
+      $('umi-badge').textContent = detectable ? 'Clean Detection ✓' : (expSig < 3 ? 'Need Higher Depth!' : 'Buried in Noise!');
+      $('umi-badge').className = `badge ${detectable ? 'ok' : 'bad'}`;
+      $('snr-badge').textContent = snr >= 1e4 ? `SNR: ${snr.toExponential(1)}` : `SNR: ${snr.toFixed(1)}×`;
+      $('snr-badge').className = `badge ${snr >= 10 ? 'ok' : 'bad'}`;
+      $('uk-err').textContent = `${err.toExponential(0)} (Q${Math.round(-10 * Math.log10(err))})`;
+      $('uk-sig').textContent = `${expSig.toFixed(1)} mols`;
+      $('uk-noi').textContent = expNoi < 0.01 ? expNoi.toExponential(1) : `${expNoi.toFixed(2)} reads`;
+      $('uk-snr').textContent = snr >= 1e4 ? snr.toExponential(1) : `${snr.toFixed(1)}×`;
+      $('uk-snr').style.color = detectable ? 'var(--ok)' : 'var(--bad)';
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+    ['s-dp', 's-f80', 's-ont'].forEach(id => $(id).addEventListener('input', renderTab1));
+    function setPreset(fp, dp, f80, ont, id) {
+      footprintMb = fp; $('s-dp').value = String(dp); $('s-f80').value = String(f80); $('s-ont').value = String(ont);
+      ['pr-wgs', 'pr-wes', 'pr-pan'].forEach(k => $(k).classList.toggle('active', k === id));
+      renderTab1();
+    }
+    $('pr-wgs').addEventListener('click', () => setPreset(3000, 30, 1.25, 95, 'pr-wgs'));
+    $('pr-wes').addEventListener('click', () => setPreset(40, 100, 1.75, 75, 'pr-wes'));
+    $('pr-pan').addEventListener('click', () => setPreset(2, 200, 1.50, 85, 'pr-pan'));
+
+    ['s-vaf', 's-ud'].forEach(id => $(id).addEventListener('input', renderTab2));
+    function setUmi(m, id) { umiMode = m; ['u-raw', 'u-sscs', 'u-dcs'].forEach(k => $(k).classList.toggle('active', k === id)); renderTab2(); }
+    $('u-raw').addEventListener('click', () => setUmi('raw', 'u-raw'));
+    $('u-sscs').addEventListener('click', () => setUmi('sscs', 'u-sscs'));
+    $('u-dcs').addEventListener('click', () => setUmi('dcs', 'u-dcs'));
+
+    new ResizeObserver(renderAll).observe($('c-dist'));
+    renderAll();
+  </script>
+</body>
+</html>
+
