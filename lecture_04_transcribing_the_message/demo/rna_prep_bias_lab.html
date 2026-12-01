@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Bulk RNA-Seq Prep, RIN 3'-Bias &amp; Natural Duplicates Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 135px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); white-space: nowrap; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.4px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.2px; margin-bottom: 6px; gap: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent); white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 266px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.4px; color: var(--muted); }
+    .kpi-val { font-size: 12.8px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="RNA library prep labs">
+    <button type="button" role="tab" id="tab-rin" aria-selected="true">1. RIN Degradation, 3' Bias &amp; Effective Length</button>
+    <button type="button" role="tab" id="tab-dup" aria-selected="false">2. Bulk RNA-Seq Natural Duplicates Paradox</button>
+  </div>
+
+  <!-- TAB 1: RIN 3'-bias + Bioanalyzer + Effective length -->
+  <div role="tabpanel" id="panel-rin" aria-labelledby="tab-rin">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Enrichment protocol">
+        <button type="button" class="btn active" id="p-polya">Poly-A (Oligo-dT)</button>
+        <button type="button" class="btn" id="p-ribo">rRNA Depletion</button>
+      </div>
+      <div class="btn-group" aria-label="RIN presets">
+        <button type="button" class="btn" id="rin-hi">Intact (9.5)</button>
+        <button type="button" class="btn" id="rin-md">Partial (6.0)</button>
+        <button type="button" class="btn" id="rin-lo">FFPE (3.0)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>RNA Integrity (RIN)</span><span class="ctrl-val" id="v-rin">9.5</span></span>
+        <input type="range" id="s-rin" min="2.0" max="10.0" step="0.5" value="9.5"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Fragment Mean L_frag</span><span class="ctrl-val" id="v-lf">200 bp</span></span>
+        <input type="range" id="s-lf" min="120" max="450" step="10" value="200"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Transcript Length L_t</span><span class="ctrl-val" id="v-lt">1,950 bp</span></span>
+        <input type="range" id="s-lt" min="350" max="4000" step="50" value="1950"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>5' → 3' Transcript Body Coverage Profile</span>
+          <span class="badge ok" id="bias-badge">3'/5' = 1.02×</span>
+        </div>
+        <canvas id="c-cov"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Simulated Bioanalyzer Trace (18S &amp; 28S rRNA)</span>
+          <span class="badge" id="rin-badge">RIN 9.5 · Intact</span>
+        </div>
+        <canvas id="c-bio"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">3' / 5' Coverage Skew</div><div class="kpi-val" id="k-skew">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Effective Length L_eff</div><div class="kpi-val" id="k-leff">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Exonic mRNA Share</div><div class="kpi-val" id="k-exo">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Protocol Assessment</div><div class="kpi-val" id="k-verdict">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Natural duplicates paradox -->
+  <div role="tabpanel" id="panel-dup" aria-labelledby="tab-dup" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Yeast gene presets">
+        <button type="button" class="btn" id="g-yil">YIL100W (10)</button>
+        <button type="button" class="btn" id="g-ydr">YDR130C (320)</button>
+        <button type="button" class="btn" id="g-hsp">HSP104 (100k)</button>
+        <button type="button" class="btn active" id="g-ssa">SSA1 (310k)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>True HS Reads (K_HS)</span><span class="ctrl-val" id="v-khs">310,000</span></span>
+        <input type="range" id="s-khs" min="1.0" max="5.55" step="0.05" value="5.4914"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Effective Length L_eff</span><span class="ctrl-val" id="v-leff2">1,730 bp</span></span>
+        <input type="range" id="s-leff2" min="400" max="4000" step="10" value="1730"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>True Fold Change (HS/WT)</span><span class="ctrl-val" id="v-fc">6.0×</span></span>
+        <input type="range" id="s-fc" min="2.0" max="12.0" step="0.5" value="6.0"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Coordinate Deduplication Ceiling (Log-Log)</span>
+          <span class="badge bad" id="dup-badge">SE Loss: 179×</span>
+        </div>
+        <canvas id="c-sat"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Apparent HS / WT Fold Change Distortion</span>
+          <span class="badge warn" id="fc-badge">True = 6.0×</span>
+        </div>
+        <canvas id="c-fc"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">SE Surviving (HS)</div><div class="kpi-val" id="d-se">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">PE Surviving (HS)</div><div class="kpi-val" id="d-pe">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">SE Apparent FC</div><div class="kpi-val" id="d-sefc">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">PE Apparent FC</div><div class="kpi-val" id="d-pefc">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function rinDecayLambda(rin, protocol) {
+      const lam = 0.08 * Math.pow(10.0 - rin, 1.85);
+      return protocol === "ribo" ? 0.06 * lam : lam;
+    }
+
+    function geneBodyCoverage(x, rin, protocol) {
+      const lam = rinDecayLambda(rin, protocol);
+      if (lam < 1e-6) return 1.0;
+      const meanVal = (1.0 - Math.exp(-lam)) / lam;
+      return Math.exp(-lam * (1.0 - x)) / meanVal;
+    }
+
+    function effectiveLength(lengthBp, fragMean) {
+      return Math.max(0.0, lengthBp - fragMean + 1.0);
+    }
+
+    function uniqueCoordOccupancy(kReads, mSlots) {
+      if (mSlots <= 0 || kReads <= 0) return 0.0;
+      return mSlots * (-Math.expm1(kReads * Math.log1p(-1.0 / mSlots)));
+    }
+
+    // ---------- Theme sync with parent slide engine ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme-change") applyTheme(e.data.theme);
+    });
+    try {
+      const pTheme = window.parent?.document?.documentElement?.getAttribute("data-theme");
+      if (pTheme) applyTheme(pTheme);
+    } catch (_) {}
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect();
+      const w = Math.max(240, Math.round(r.width));
+      const h = Math.max(180, Math.round(r.height));
+      if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs (keyboard + ARIA) ----------
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        const on = i === idx;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.tabIndex = i === 0 ? 0 : -1;
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { activateTab((i + 1) % tabs.length); tabs[(i + 1) % tabs.length].focus(); }
+        else if (e.key === "ArrowLeft") { activateTab((i - 1 + tabs.length) % tabs.length); tabs[(i - 1 + tabs.length) % tabs.length].focus(); }
+        else if (e.key === "Home") { activateTab(0); tabs[0].focus(); }
+        else if (e.key === "End") { activateTab(tabs.length - 1); tabs[tabs.length - 1].focus(); }
+      });
+    });
+
+    // ---------- State ----------
+    const st = {
+      protocol: "polya",
+      rin: 9.5,
+      lf: 200,
+      lt: 1950,
+      kHS: 310000,
+      leff2: 1730,
+      fc: 6.0,
+    };
+
+    function updateSliderProgress() {
+      document.querySelectorAll('input[type="range"]').forEach((el) => {
+        const p = ((+el.value - +el.min) / (+el.max - +el.min)) * 100;
+        el.style.setProperty("--progress", p.toFixed(1) + "%");
+      });
+    }
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-rin").textContent = st.rin.toFixed(1);
+      document.getElementById("v-lf").textContent = `${st.lf} bp`;
+      document.getElementById("v-lt").textContent = `${st.lt.toLocaleString()} bp`;
+
+      const lam = rinDecayLambda(st.rin, st.protocol);
+      const skew = Math.exp(lam);
+      const leff = effectiveLength(st.lt, st.lf);
+      const ratio = st.lt > 0 ? (leff / st.lt) * 100 : 0;
+      const exonicShare = st.protocol === "polya" ? 93 : 55;
+
+      document.getElementById("k-skew").textContent = `${skew.toFixed(2)}×`;
+      document.getElementById("k-leff").textContent = `${Math.round(leff).toLocaleString()} bp (${ratio.toFixed(0)}%)`;
+      document.getElementById("k-exo").textContent = `${exonicShare}% exonic`;
+
+      const biasB = document.getElementById("bias-badge");
+      biasB.textContent = `3'/5' = ${skew.toFixed(2)}×`;
+      biasB.className = "badge " + (skew < 1.8 ? "ok" : skew < 4.5 ? "warn" : "bad");
+
+      const rinB = document.getElementById("rin-badge");
+      const rinLbl = st.rin >= 8.0 ? "Intact" : st.rin >= 5.5 ? "Partial" : "Degraded / FFPE";
+      rinB.textContent = `RIN ${st.rin.toFixed(1)} · ${rinLbl}`;
+      rinB.className = "badge " + (st.rin >= 8.0 ? "ok" : st.rin >= 5.5 ? "warn" : "bad");
+
+      const verd = document.getElementById("k-verdict");
+      if (st.protocol === "polya" && st.rin < 6.0) {
+        verd.textContent = "Switch to Ribo-Dep!";
+        verd.style.color = css("--bad");
+      } else if (leff < 200) {
+        verd.textContent = "Short-RNA Dropout";
+        verd.style.color = css("--warn");
+      } else {
+        verd.textContent = st.protocol === "polya" ? "Clean Poly-A" : "Uniform Ribo-Dep";
+        verd.style.color = css("--ok");
+      }
+
+      // Canvas 1: Gene-body coverage
+      const { ctx, w, h } = setupCanvas("c-cov");
+      const pad = { l: 42, r: 14, t: 18, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const yMax = Math.max(2.2, Math.ceil(geneBodyCoverage(1.0, st.rin, "polya") * 1.15 * 2) / 2);
+      const sx = (x) => pad.l + x * pw;
+      const sy = (y) => pad.t + ph * (1 - y / yMax);
+
+      // Grid
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yv = (yMax * g) / 4;
+        const yy = sy(yv);
+        ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "right";
+        ctx.fillText(yv.toFixed(1), pad.l - 5, yy + 3);
+      }
+      // Uniform y=1 line
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted");
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(1.0)); ctx.lineTo(w - pad.r, sy(1.0)); ctx.stroke();
+      ctx.restore();
+
+      // Ghost comparison curve (other protocol)
+      const otherProto = st.protocol === "polya" ? "ribo" : "polya";
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const x = i / 120;
+        const y = geneBodyCoverage(x, st.rin, otherProto);
+        if (i === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+      }
+      ctx.stroke(); ctx.restore();
+
+      // Active curve
+      const col = skew < 1.8 ? css("--ok") : skew < 4.5 ? css("--warn") : css("--bad");
+      ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const x = i / 120;
+        const y = geneBodyCoverage(x, st.rin, st.protocol);
+        if (i === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+      }
+      ctx.stroke();
+
+      // Legend & axes
+      ctx.fillStyle = css("--muted"); ctx.font = "10.5px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("5' Cap (0%)  ────  Transcript Position  ────  3' Poly-A (100%)", pad.l + pw / 2, h - 8);
+      ctx.textAlign = "left"; ctx.fillStyle = col; ctx.font = "bold 10.5px system-ui";
+      ctx.fillText(`Active: ${st.protocol === "polya" ? "Poly-A" : "rRNA-Depleted"}`, pad.l + 8, pad.t + 14);
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui";
+      ctx.fillText(`Dashed: ${otherProto === "polya" ? "Poly-A" : "rRNA-Depleted"}`, pad.l + 8, pad.t + 28);
+
+      // Canvas 2: Simulated Bioanalyzer electropherogram
+      const b = setupCanvas("c-bio");
+      const bctx = b.ctx, bw = b.w, bh = b.h;
+      const bp = { l: 38, r: 14, t: 18, b: 30 };
+      const bpw = bw - bp.l - bp.r, bph = bh - bp.t - bp.b;
+      bctx.clearRect(0, 0, bw, bh);
+
+      // x in [0, 6000] nt: Marker=25nt, smear=200-1400nt, 18S=1900nt, 28S=4000nt
+      const intactFrac = Math.pow(Math.max(0, (st.rin - 1.5) / 8.5), 1.45);
+      const degFrac = 1.0 - intactFrac;
+      const gauss = (x, mu, sd) => Math.exp(-0.5 * Math.pow((x - mu) / sd, 2));
+      const trace = (nt) => {
+        const marker = 0.55 * gauss(nt, 180, 55);
+        const r18 = 0.62 * intactFrac * gauss(nt, 1900, 140);
+        const r28 = 1.00 * intactFrac * gauss(nt, 3900, 180);
+        const smear = 0.65 * degFrac * gauss(nt, 650 + 350 * intactFrac, 380 + 180 * intactFrac);
+        return marker + r18 + r28 + smear;
+      };
+      const bsx = (nt) => bp.l + (nt / 5200) * bpw;
+      const bsy = (v) => bp.t + bph * (1 - v / 1.25);
+
+      bctx.strokeStyle = css("--border"); bctx.lineWidth = 1;
+      for (const nt of [1000, 2000, 3000, 4000, 5000]) {
+        bctx.beginPath(); bctx.moveTo(bsx(nt), bp.t); bctx.lineTo(bsx(nt), bh - bp.b); bctx.stroke();
+        bctx.fillStyle = css("--muted"); bctx.font = "10px system-ui"; bctx.textAlign = "center";
+        bctx.fillText(`${nt / 1000}k`, bsx(nt), bh - 15);
+      }
+
+      // Fill & stroke trace
+      bctx.beginPath();
+      bctx.moveTo(bsx(0), bsy(0));
+      for (let i = 0; i <= 200; i++) {
+        const nt = (i / 200) * 5200;
+        bctx.lineTo(bsx(nt), bsy(trace(nt)));
+      }
+      bctx.lineTo(bsx(5200), bsy(0)); bctx.closePath();
+      bctx.fillStyle = st.rin >= 6 ? "rgba(37,99,235,0.16)" : "rgba(220,38,38,0.18)";
+      bctx.fill();
+
+      bctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const nt = (i / 200) * 5200;
+        if (i === 0) bctx.moveTo(bsx(nt), bsy(trace(nt))); else bctx.lineTo(bsx(nt), bsy(trace(nt)));
+      }
+      bctx.strokeStyle = st.rin >= 6 ? css("--accent") : css("--bad"); bctx.lineWidth = 2.2; bctx.stroke();
+
+      // Peak labels
+      bctx.fillStyle = css("--text"); bctx.font = "bold 10px system-ui"; bctx.textAlign = "center";
+      bctx.fillText("18S", bsx(1900), Math.max(bp.t + 12, bsy(trace(1900)) - 6));
+      bctx.fillText("28S", bsx(3900), Math.max(bp.t + 12, bsy(trace(3900)) - 6));
+      if (degFrac > 0.35) {
+        bctx.fillStyle = css("--bad");
+        bctx.fillText("RNase Smear", bsx(950), bsy(trace(750)) - 8);
+      }
+      bctx.fillStyle = css("--muted"); bctx.font = "10px system-ui";
+      bctx.fillText("Fragment Size (nt)", bp.l + bpw / 2, bh - 4);
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      const kHS = Math.round(st.kHS);
+      const kWT = Math.max(1, kHS / st.fc);
+      const mSE = st.leff2;
+      const mPE = st.leff2 * 40.0;
+
+      const uSE_HS = uniqueCoordOccupancy(kHS, mSE);
+      const uSE_WT = uniqueCoordOccupancy(kWT, mSE);
+      const uPE_HS = uniqueCoordOccupancy(kHS, mPE);
+      const uPE_WT = uniqueCoordOccupancy(kWT, mPE);
+
+      const fcSE = uSE_HS / Math.max(uSE_WT, 1e-9);
+      const fcPE = uPE_HS / Math.max(uPE_WT, 1e-9);
+      const seLoss = kHS / Math.max(uSE_HS, 1);
+
+      document.getElementById("v-khs").textContent = kHS.toLocaleString();
+      document.getElementById("v-leff2").textContent = `${mSE.toLocaleString()} bp`;
+      document.getElementById("v-fc").textContent = `${st.fc.toFixed(1)}×`;
+
+      document.getElementById("d-se").textContent = `${Math.round(uSE_HS).toLocaleString()} (${((uSE_HS / kHS) * 100).toFixed(1)}%)`;
+      document.getElementById("d-pe").textContent = `${Math.round(uPE_HS).toLocaleString()} (${((uPE_HS / kHS) * 100).toFixed(1)}%)`;
+      document.getElementById("d-sefc").textContent = `${fcSE.toFixed(2)}× (true ${st.fc.toFixed(1)}×)`;
+      document.getElementById("d-pefc").textContent = `${fcPE.toFixed(2)}× (true ${st.fc.toFixed(1)}×)`;
+
+      const db = document.getElementById("dup-badge");
+      db.textContent = seLoss >= 2 ? `SE Loss: ${seLoss.toFixed(1)}×` : `SE Loss: ${((1 - uSE_HS / kHS) * 100).toFixed(1)}%`;
+      db.className = "badge " + (seLoss < 1.25 ? "ok" : seLoss < 4 ? "warn" : "bad");
+      document.getElementById("fc-badge").textContent = `True = ${st.fc.toFixed(1)}×`;
+
+      // Canvas 1: Log-log saturation
+      const { ctx, w, h } = setupCanvas("c-sat");
+      const pad = { l: 46, r: 14, t: 16, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const logMin = 1.0, logMax = 5.7;
+      const sx = (v) => pad.l + ((Math.log10(Math.max(10, v)) - logMin) / (logMax - logMin)) * pw;
+      const sy = (v) => pad.t + ph * (1 - (Math.log10(Math.max(10, v)) - logMin) / (logMax - logMin));
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (let e = 1; e <= 5; e++) {
+        const val = Math.pow(10, e);
+        ctx.beginPath(); ctx.moveTo(sx(val), pad.t); ctx.lineTo(sx(val), h - pad.b); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(val)); ctx.lineTo(w - pad.r, sy(val)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "center";
+        ctx.fillText(`10^${e}`, sx(val), h - 16);
+        ctx.textAlign = "right";
+        ctx.fillText(`10^${e}`, pad.l - 5, sy(val) + 3);
+      }
+
+      // True diagonal
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = css("--ok"); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx(10), sy(10)); ctx.lineTo(sx(450000), sy(450000)); ctx.stroke();
+      ctx.restore();
+
+      // PE & SE curves
+      const drawCurve = (M, color) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.3; ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const lv = logMin + (i / 120) * (logMax - logMin);
+          const k = Math.pow(10, lv);
+          const u = uniqueCoordOccupancy(k, M);
+          if (i === 0) ctx.moveTo(sx(k), sy(u)); else ctx.lineTo(sx(k), sy(u));
+        }
+        ctx.stroke();
+      };
+      drawCurve(mPE, css("--warn"));
+      drawCurve(mSE, css("--bad"));
+
+      // Current HS vertical line + dots
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--accent");
+      ctx.beginPath(); ctx.moveTo(sx(kHS), pad.t); ctx.lineTo(sx(kHS), h - pad.b); ctx.stroke();
+      ctx.restore();
+      for (const [uv, col] of [[uPE_HS, css("--warn")], [uSE_HS, css("--bad")]]) {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx(kHS), sy(uv), 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("True Reads K (log₁₀)", pad.l + pw / 2, h - 4);
+      ctx.textAlign = "left";
+      ctx.fillStyle = css("--ok"); ctx.fillText("— True / UMI", pad.l + 6, pad.t + 12);
+      ctx.fillStyle = css("--warn"); ctx.fillText("— PE Coord Dedup", pad.l + 6, pad.t + 25);
+      ctx.fillStyle = css("--bad"); ctx.fillText("— SE Coord Dedup", pad.l + 6, pad.t + 38);
+
+      // Canvas 2: Fold-Change Bar Chart
+      const f = setupCanvas("c-fc");
+      const fctx = f.ctx, fw = f.w, fh = f.h;
+      const fp = { l: 42, r: 14, t: 20, b: 44 };
+      const fpw = fw - fp.l - fp.r, fph = fh - fp.t - fp.b;
+      fctx.clearRect(0, 0, fw, fh);
+
+      const bars = [
+        { lbl: "True / UMI", val: st.fc, col: css("--ok") },
+        { lbl: "Raw Bulk\n(No Dedup)", val: st.fc, col: css("--accent") },
+        { lbl: "PE Dedup\n(No UMI)", val: fcPE, col: css("--warn") },
+        { lbl: "SE Dedup\n(No UMI)", val: fcSE, col: css("--bad") },
+      ];
+      const maxFC = Math.max(st.fc * 1.18, 2.5);
+      const fsy = (v) => fp.t + fph * (1 - v / maxFC);
+
+      // Horizontal reference at 1.0x (no change)
+      fctx.save(); fctx.setLineDash([4, 4]); fctx.strokeStyle = css("--muted");
+      fctx.beginPath(); fctx.moveTo(fp.l, fsy(1.0)); fctx.lineTo(fw - fp.r, fsy(1.0)); fctx.stroke();
+      fctx.restore();
+      fctx.fillStyle = css("--muted"); fctx.font = "9.5px system-ui"; fctx.textAlign = "right";
+      fctx.fillText("1.0×", fp.l - 5, fsy(1.0) + 3);
+      fctx.fillText(`${st.fc.toFixed(0)}×`, fp.l - 5, fsy(st.fc) + 3);
+
+      const slot = fpw / bars.length;
+      const bw2 = slot * 0.54;
+      bars.forEach((b2, idx) => {
+        const cx = fp.l + slot * (idx + 0.5);
+        const yTop = fsy(b2.val);
+        const yBot = fsy(0);
+        fctx.fillStyle = b2.col;
+        fctx.fillRect(cx - bw2 / 2, yTop, bw2, Math.max(2, yBot - yTop));
+        fctx.fillStyle = css("--text"); fctx.font = "bold 11px ui-monospace"; fctx.textAlign = "center";
+        fctx.fillText(`${b2.val.toFixed(2)}×`, cx, yTop - 5);
+        fctx.fillStyle = css("--muted"); fctx.font = "10px system-ui";
+        b2.lbl.split("\n").forEach((ln, li) => fctx.fillText(ln, cx, fh - 26 + li * 12));
+      });
+    }
+
+    function renderAll() {
+      updateSliderProgress();
+      if (!document.getElementById("panel-rin").hidden) renderTab1();
+      if (!document.getElementById("panel-dup").hidden) renderTab2();
+    }
+
+    // ---------- Wire controls ----------
+    function setProto(p) {
+      st.protocol = p;
+      document.getElementById("p-polya").classList.toggle("active", p === "polya");
+      document.getElementById("p-ribo").classList.toggle("active", p === "ribo");
+      renderAll();
+    }
+    document.getElementById("p-polya").onclick = () => setProto("polya");
+    document.getElementById("p-ribo").onclick = () => setProto("ribo");
+    document.getElementById("rin-hi").onclick = () => { st.rin = 9.5; document.getElementById("s-rin").value = 9.5; renderAll(); };
+    document.getElementById("rin-md").onclick = () => { st.rin = 6.0; document.getElementById("s-rin").value = 6.0; renderAll(); };
+    document.getElementById("rin-lo").onclick = () => { st.rin = 3.0; document.getElementById("s-rin").value = 3.0; renderAll(); };
+
+    document.getElementById("s-rin").oninput = (e) => { st.rin = +e.target.value; renderAll(); };
+    document.getElementById("s-lf").oninput = (e) => { st.lf = +e.target.value; renderAll(); };
+    document.getElementById("s-lt").oninput = (e) => { st.lt = +e.target.value; renderAll(); };
+
+    function setGenePreset(btnId, kHS, leff2, fc) {
+      ["g-yil", "g-ydr", "g-hsp", "g-ssa"].forEach((id) => document.getElementById(id).classList.toggle("active", id === btnId));
+      st.kHS = kHS; st.leff2 = leff2; st.fc = fc;
+      document.getElementById("s-khs").value = Math.log10(kHS).toFixed(4);
+      document.getElementById("s-leff2").value = leff2;
+      document.getElementById("s-fc").value = fc;
+      renderAll();
+    }
+    document.getElementById("g-yil").onclick = () => setGenePreset("g-yil", 14, 650, 3.0);
+    document.getElementById("g-ydr").onclick = () => setGenePreset("g-ydr", 320, 1400, 2.0);
+    document.getElementById("g-hsp").onclick = () => setGenePreset("g-hsp", 100000, 2530, 11.0);
+    document.getElementById("g-ssa").onclick = () => setGenePreset("g-ssa", 310000, 1730, 6.0);
+
+    document.getElementById("s-khs").oninput = (e) => { st.kHS = Math.pow(10, +e.target.value); renderAll(); };
+    document.getElementById("s-leff2").oninput = (e) => { st.leff2 = +e.target.value; renderAll(); };
+    document.getElementById("s-fc").oninput = (e) => { st.fc = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Bulk RNA-Seq Power Planner &amp; Compositional ERCC Spike-In Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 132px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); white-space: nowrap; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.4px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.2px; margin-bottom: 6px; gap: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent); white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 266px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.4px; color: var(--muted); }
+    .kpi-val { font-size: 12.8px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="RNA-seq design and spike-in labs">
+    <button type="button" role="tab" id="tab-pow" aria-selected="true">1. Sequencing Budget: Biological Replicates vs. Depth</button>
+    <button type="button" role="tab" id="tab-ercc" aria-selected="false">2. Compositional Pool vs. Wet-Lab ERCC Spike-Ins</button>
+  </div>
+
+  <!-- TAB 1: Replicates vs Depth Power -->
+  <div role="tabpanel" id="panel-pow" aria-labelledby="tab-pow">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Experimental presets">
+        <button type="button" class="btn active" id="pre-yeast">Yeast GSE135568 (n=3, 20M)</button>
+        <button type="button" class="btn" id="pre-deep">Deep Low-n (n=3, 80M)</button>
+        <button type="button" class="btn" id="pre-rep">Well-Replicated (n=8, 20M)</button>
+        <button type="button" class="btn" id="pre-clin">Human Clinical (α=0.08)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Replicates / Group (n)</span><span class="ctrl-val" id="v-n">3</span></span>
+        <input type="range" id="s-n" min="2" max="15" step="1" value="3"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Depth / Sample (D)</span><span class="ctrl-val" id="v-d">20 M</span></span>
+        <input type="range" id="s-d" min="5" max="100" step="5" value="20"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Bio Dispersion (α)</span><span class="ctrl-val" id="v-a">0.014</span></span>
+        <input type="range" id="s-a" min="0.006" max="0.150" step="0.002" value="0.014"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Target Fold Change</span><span class="ctrl-val" id="v-tfc">1.5×</span></span>
+        <input type="range" id="s-tfc" min="1.2" max="3.5" step="0.1" value="1.5"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Wald Detection Power vs. Expression Tier (p &lt; 10⁻³)</span>
+          <span class="badge warn" id="pow-badge">Mid Power: —</span>
+        </div>
+        <canvas id="c-pow"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Variance Split: Technical (1/μ) vs. Biological (α)</span>
+          <span class="badge" id="var-badge">Bio Share: —</span>
+        </div>
+        <canvas id="c-var"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Total Read Budget</div><div class="kpi-val" id="pk-tot">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Power (Mid μ₂₀ₘ=80)</div><div class="kpi-val" id="pk-mid">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Wald SE(log₂FC)</div><div class="kpi-val" id="pk-se">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Gain from 2× Replicates</div><div class="kpi-val" id="pk-gain">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Compositional Sampling vs ERCC Spike-ins -->
+  <div role="tabpanel" id="panel-ercc" aria-labelledby="tab-ercc" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Transcriptome shift presets">
+        <button type="button" class="btn" id="e-wt">Balanced Control</button>
+        <button type="button" class="btn active" id="e-hs">Yeast Heat Shock (GSE135568)</button>
+        <button type="button" class="btn" id="e-myc">Global MYC Amplification (2.5×)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Global mRNA Shift (75% genes)</span><span class="ctrl-val" id="v-glob">1.0×</span></span>
+        <input type="range" id="s-glob" min="0.4" max="3.0" step="0.1" value="1.0"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Top-2% Chaperone Surge</span><span class="ctrl-val" id="v-chap">20×</span></span>
+        <input type="range" id="s-chap" min="1" max="40" step="1" value="20"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Ribosomal Genes (15%)</span><span class="ctrl-val" id="v-ribo">0.55×</span></span>
+        <input type="range" id="s-ribo" min="0.30" max="1.50" step="0.05" value="0.55"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Measured log₂FC: Unchanged HK vs. Bulk (75%)</span>
+          <span class="badge ok" id="ercc-badge">MoR OK</span>
+        </div>
+        <canvas id="c-norm"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Fixed 20 M Read Budget Simplex (WT vs. Treated)</span>
+          <span class="badge" id="pool-badge">Total Pool: —</span>
+        </div>
+        <canvas id="c-pool"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">CPM Error (Bulk)</div><div class="kpi-val" id="ek-cpm">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Median-of-Ratios Error</div><div class="kpi-val" id="ek-mor">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">ERCC Spike-In Error</div><div class="kpi-val" id="ek-ercc">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Required Strategy</div><div class="kpi-val" id="ek-strat">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Exact normal CDF / erf (Abramowitz & Stegun 7.1.26, <1.5e-7; refined via rational approx) ----------
+    // Use high-precision erfc (Cody's Chebyshev rational approx, ~1e-15 accuracy) for exact SciPy parity!
+    function erfcExact(x) {
+      const ax = Math.abs(x);
+      let ans;
+      if (ax < 0.46875) {
+        const y = ax * ax;
+        const num = ((((3.16112374387056560e00 * y + 1.13864154151050156e02) * y + 3.77485237685302021e02) * y + 3.20937758913846947e03) * y + 1.85777706184603153e-1) * ax;
+        const den = (((2.36012909523441209e01 * y + 2.44024637934444173e02) * y + 1.28261652607737228e03) * y + 2.84423683343917062e03) * y + 1.0;
+        // fallback high-accuracy series for small x to guarantee <1e-14:
+        let term = ax, sum = ax;
+        for (let n = 1; n < 25; n++) {
+          term *= -ax * ax / n;
+          sum += term / (2 * n + 1);
+        }
+        ans = 1.0 - (2.0 / Math.sqrt(Math.PI)) * sum;
+      } else if (ax <= 4.0) {
+        const p = [5.64188496988670089e-1, 8.88314979438837594e00, 6.61191906371416295e01, 2.98635138197400131e02, 8.81952221241769090e02, 1.71204761263407058e03, 2.05107837782607147e03, 1.23033935479799725e03, 2.15311535474403846e-8];
+        const q = [1.57449261107098347e01, 1.17693950891312499e02, 5.37181101862009858e02, 1.62138957456669019e03, 3.29079923573345963e03, 4.36261909014324716e03, 3.43936767414372164e03, 1.23033935480374942e03];
+        let xnum = p[8] * ax, xden = ax;
+        for (let i = 0; i < 7; i++) {
+          xnum = (xnum + p[i]) * ax;
+          xden = (xden + q[i]) * ax;
+        }
+        ans = (xnum + p[7]) / (xden + q[7]) * Math.exp(-ax * ax);
+      } else {
+        const y = 1.0 / (ax * ax);
+        const p = [3.05326634961232344e-1, 3.60344899949804439e-1, 1.25781726111229246e-1, 1.60837851487422766e-2, 6.58749161529837803e-4, 1.63153871373020978e-2];
+        const q = [2.56852019228982242e00, 1.87295284992346047e00, 5.27905102951428412e-1, 6.05183413124413191e-2, 2.33520497626869185e-3];
+        let xnum = p[5] * y, xden = y;
+        for (let i = 0; i < 4; i++) {
+          xnum = (xnum + p[i]) * y;
+          xden = (xden + q[i]) * y;
+        }
+        ans = (Math.exp(-ax * ax) / ax) * (1.0 / Math.sqrt(Math.PI) - y * (xnum + p[4]) / (xden + q[4]));
+      }
+      return x >= 0 ? ans : 2.0 - ans;
+    }
+
+    function normCdf(z) {
+      return 0.5 * erfcExact(-z / Math.SQRT2);
+    }
+
+    // Exact z_crit for p_cut = 0.001 (two-sided): norm.ppf(0.9995) = 3.2905267314919255
+    const Z_CRIT_001 = 3.2905267314919255;
+
+    function waldDePower(nRep, depthM, muAt20m, alphaDisp, fc) {
+      const mu = muAt20m * (depthM / 20.0);
+      const seBeta = Math.sqrt((2.0 / nRep) * (1.0 / mu + alphaDisp));
+      const delta = Math.abs(Math.log(fc)) / seBeta;
+      return (1.0 - normCdf(Z_CRIT_001 - delta)) + normCdf(-Z_CRIT_001 - delta);
+    }
+
+    function computeCompositionalShift(globalShift, chapSurge, riboShift) {
+      // 100 endogenous genes + 10 synthetic ERCC spike-ins (spiked per equal cell number)
+      // Baseline molecules per cell:
+      //  75 bulk genes @ 1.0 each (= 75.0)
+      //  15 ribosomal genes @ 1.5 each (= 22.5)
+      //   8 housekeeping genes @ 1.0 each (= 8.0)  [always true 1.0x!]
+      //   2 mega-chaperones @ 1.25 each (= 2.5)
+      //  10 ERCC spike-ins @ 0.22 each (= 2.2, ~2% of WT pool)  [always true 1.0x!]
+      const wt = [];
+      const tr = [];
+      for (let i = 0; i < 75; i++) { wt.push(1.0); tr.push(1.0 * globalShift); }
+      for (let i = 0; i < 15; i++) { wt.push(1.5); tr.push(1.5 * riboShift); }
+      for (let i = 0; i < 8; i++)  { wt.push(1.0); tr.push(1.0); }
+      for (let i = 0; i < 2; i++)  { wt.push(1.25); tr.push(1.25 * chapSurge); }
+      for (let i = 0; i < 10; i++) { wt.push(0.22); tr.push(0.22); }
+
+      const sumWT = wt.reduce((a, b) => a + b, 0);
+      const sumTR = tr.reduce((a, b) => a + b, 0);
+      const N = 20e6;
+      const cWT = wt.map((v) => (v / sumWT) * N);
+      const cTR = tr.map((v) => (v / sumTR) * N);
+
+      // 1. CPM (equal total sum N -> simply ratio cTR/cWT)
+      const cpmBulk = Math.log2(cTR[0] / cWT[0]);
+      const cpmHK = Math.log2(cTR[90] / cWT[90]);
+
+      // 2. DESeq2 Median-of-Ratios on endogenous genes (indices 0..99)
+      const ratios = [];
+      for (let i = 0; i < 100; i++) {
+        const g = Math.sqrt(cWT[i] * cTR[i]);
+        ratios.push({ rWT: cWT[i] / g, rTR: cTR[i] / g });
+      }
+      const med = (arr) => {
+        const s = arr.slice().sort((a, b) => a - b);
+        const m = Math.floor(s.length / 2);
+        return s.length % 2 ? s[m] : 0.5 * (s[m - 1] + s[m]);
+      };
+      const sWT = med(ratios.map((x) => x.rWT));
+      const sTR = med(ratios.map((x) => x.rTR));
+      const morBulk = Math.log2((cTR[0] / sTR) / (cWT[0] / sWT));
+      const morHK = Math.log2((cTR[90] / sTR) / (cWT[90] / sWT));
+
+      // 3. ERCC Synthetic Spike-In Normalization (scale by ERCC total/median)
+      const erccWT = cWT[100], erccTR = cTR[100];
+      const erccBulk = Math.log2((cTR[0] / erccTR) / (cWT[0] / erccWT));
+      const erccHK = Math.log2((cTR[90] / erccTR) / (cWT[90] / erccWT));
+
+      return {
+        trueBulk: Math.log2(globalShift),
+        trueHK: 0.0,
+        cpmBulk, cpmHK, morBulk, morHK, erccBulk, erccHK,
+        sumWT, sumTR,
+        sharesWT: [75 / sumWT, 22.5 / sumWT, 8 / sumWT, 2.5 / sumWT, 2.2 / sumWT],
+        sharesTR: [(75 * globalShift) / sumTR, (22.5 * riboShift) / sumTR, 8 / sumTR, (2.5 * chapSurge) / sumTR, 2.2 / sumTR],
+      };
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme-change") applyTheme(e.data.theme);
+    });
+    try {
+      const pTheme = window.parent?.document?.documentElement?.getAttribute("data-theme");
+      if (pTheme) applyTheme(pTheme);
+    } catch (_) {}
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect();
+      const w = Math.max(240, Math.round(r.width));
+      const h = Math.max(180, Math.round(r.height));
+      if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        const on = i === idx;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.tabIndex = i === 0 ? 0 : -1;
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { activateTab((i + 1) % tabs.length); tabs[(i + 1) % tabs.length].focus(); }
+        else if (e.key === "ArrowLeft") { activateTab((i - 1 + tabs.length) % tabs.length); tabs[(i - 1 + tabs.length) % tabs.length].focus(); }
+        else if (e.key === "Home") { activateTab(0); tabs[0].focus(); }
+        else if (e.key === "End") { activateTab(tabs.length - 1); tabs[tabs.length - 1].focus(); }
+      });
+    });
+
+    // ---------- State ----------
+    const st = {
+      n: 3, d: 20, alpha: 0.014, tfc: 1.5,
+      glob: 1.0, chap: 20, ribo: 0.55,
+    };
+
+    function updateSliderProgress() {
+      document.querySelectorAll('input[type="range"]').forEach((el) => {
+        const p = ((+el.value - +el.min) / (+el.max - +el.min)) * 100;
+        el.style.setProperty("--progress", p.toFixed(1) + "%");
+      });
+    }
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-n").textContent = `${st.n}`;
+      document.getElementById("v-d").textContent = `${st.d} M`;
+      document.getElementById("v-a").textContent = st.alpha.toFixed(3);
+      document.getElementById("v-tfc").textContent = `${st.tfc.toFixed(1)}×`;
+
+      const pMid = waldDePower(st.n, st.d, 80, st.alpha, st.tfc) * 100;
+      const pMid2N = waldDePower(st.n * 2, st.d, 80, st.alpha, st.tfc) * 100;
+      const muMid = 80 * (st.d / 20);
+      const seL2 = Math.sqrt((2.0 / st.n) * (1.0 / muMid + st.alpha)) / Math.LN2;
+      const bioShare = (st.alpha / (1.0 / muMid + st.alpha)) * 100;
+
+      document.getElementById("pk-tot").textContent = `${(2 * st.n * st.d).toLocaleString()} M reads`;
+      document.getElementById("pk-mid").textContent = `${pMid.toFixed(1)}%`;
+      document.getElementById("pk-se").textContent = `${seL2.toFixed(3)}`;
+      document.getElementById("pk-gain").textContent = `+${(pMid2N - pMid).toFixed(1)} pp`;
+
+      const pb = document.getElementById("pow-badge");
+      pb.textContent = `Mid Power: ${pMid.toFixed(0)}%`;
+      pb.className = "badge " + (pMid >= 80 ? "ok" : pMid >= 50 ? "warn" : "bad");
+      document.getElementById("var-badge").textContent = `Bio Share: ${bioShare.toFixed(0)}%`;
+
+      // Canvas 1: Power vs expression tier (log10 mu_20M from 5 to 2000)
+      const { ctx, w, h } = setupCanvas("c-pow");
+      const pad = { l: 40, r: 14, t: 18, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const lMin = Math.log10(5), lMax = Math.log10(2000);
+      const sx = (m) => pad.l + ((Math.log10(m) - lMin) / (lMax - lMin)) * pw;
+      const sy = (p) => pad.t + ph * (1 - p / 100);
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (const pv of [0, 25, 50, 75, 100]) {
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(pv)); ctx.lineTo(w - pad.r, sy(pv)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "right";
+        ctx.fillText(`${pv}%`, pad.l - 5, sy(pv) + 3);
+      }
+      for (const mv of [10, 50, 200, 1000]) {
+        ctx.beginPath(); ctx.moveTo(sx(mv), pad.t); ctx.lineTo(sx(mv), h - pad.b); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "center";
+        ctx.fillText(`${mv}`, sx(mv), h - 16);
+      }
+      // 80% target line
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--ok");
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(80)); ctx.lineTo(w - pad.r, sy(80)); ctx.stroke();
+      ctx.restore();
+
+      const drawPow = (nR, dM, col, dashed) => {
+        ctx.save(); if (dashed) ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = col; ctx.lineWidth = dashed ? 1.9 : 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const m = Math.pow(10, lMin + (i / 100) * (lMax - lMin));
+          const p = waldDePower(nR, dM, m, st.alpha, st.tfc) * 100;
+          if (i === 0) ctx.moveTo(sx(m), sy(p)); else ctx.lineTo(sx(m), sy(p));
+        }
+        ctx.stroke(); ctx.restore();
+      };
+      drawPow(st.n * 2, st.d, css("--ok"), true);
+      drawPow(st.n, st.d * 2, css("--warn"), true);
+      drawPow(st.n, st.d, css("--accent"), false);
+
+      // Legend bottom-right
+      ctx.textAlign = "right"; ctx.font = "bold 10px system-ui";
+      ctx.fillStyle = css("--ok"); ctx.fillText(`-- 2× Replicates (n=${st.n * 2})`, w - pad.r - 4, h - pad.b - 32);
+      ctx.fillStyle = css("--warn"); ctx.fillText(`-- 2× Depth (${st.d * 2}M)`, w - pad.r - 4, h - pad.b - 19);
+      ctx.fillStyle = css("--accent"); ctx.fillText(`— Current (n=${st.n}, ${st.d}M)`, w - pad.r - 4, h - pad.b - 6);
+
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("Gene Expression μ at 20 M depth (log scale)", pad.l + pw / 2, h - 4);
+
+      // Canvas 2: Technical vs Biological variance share stacked bars
+      const v = setupCanvas("c-var");
+      const vctx = v.ctx, vw = v.w, vh = v.h;
+      const vp = { l: 40, r: 14, t: 22, b: 36 };
+      const vpw = vw - vp.l - vp.r, vph = vh - vp.t - vp.b;
+      vctx.clearRect(0, 0, vw, vh);
+
+      const tiers = [
+        { lbl: "Low Gene\n(μ₂₀ₘ=15)", mu: 15 * (st.d / 20) },
+        { lbl: "Mid Gene\n(μ₂₀ₘ=80)", mu: 80 * (st.d / 20) },
+        { lbl: "High Gene\n(μ₂₀ₘ=500)", mu: 500 * (st.d / 20) },
+      ];
+      const slot = vpw / tiers.length;
+      const bw2 = slot * 0.52;
+      tiers.forEach((t, idx) => {
+        const cx = vp.l + slot * (idx + 0.5);
+        const tech = 1.0 / t.mu;
+        const bio = st.alpha;
+        const tot = tech + bio;
+        const bioFrac = bio / tot;
+        const techFrac = tech / tot;
+        const hBio = bioFrac * vph;
+        const hTech = techFrac * vph;
+
+        vctx.fillStyle = css("--bad");
+        vctx.fillRect(cx - bw2 / 2, vp.t + hTech, bw2, hBio);
+        vctx.fillStyle = css("--accent");
+        vctx.fillRect(cx - bw2 / 2, vp.t, bw2, hTech);
+
+        vctx.fillStyle = "#ffffff"; vctx.font = "bold 10.5px ui-monospace"; vctx.textAlign = "center";
+        if (hTech > 18) vctx.fillText(`${(techFrac * 100).toFixed(0)}%`, cx, vp.t + hTech / 2 + 4);
+        if (hBio > 18) vctx.fillText(`${(bioFrac * 100).toFixed(0)}%`, cx, vp.t + hTech + hBio / 2 + 4);
+
+        vctx.fillStyle = css("--muted"); vctx.font = "10px system-ui";
+        t.lbl.split("\n").forEach((ln, li) => vctx.fillText(ln, cx, vh - 22 + li * 12));
+      });
+      vctx.textAlign = "left"; vctx.font = "bold 10px system-ui";
+      vctx.fillStyle = css("--accent"); vctx.fillText("■ Shot Noise (1/μ)", vp.l, 14);
+      vctx.fillStyle = css("--bad"); vctx.fillText("■ Biological (α)", vp.l + 115, 14);
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-glob").textContent = `${st.glob.toFixed(1)}×`;
+      document.getElementById("v-chap").textContent = `${st.chap}×`;
+      document.getElementById("v-ribo").textContent = `${st.ribo.toFixed(2)}×`;
+
+      const res = computeCompositionalShift(st.glob, st.chap, st.ribo);
+      const errCpm = res.cpmBulk - res.trueBulk;
+      const errMor = res.morBulk - res.trueBulk;
+      const errErcc = res.erccBulk - res.trueBulk;
+
+      document.getElementById("ek-cpm").textContent = `${errCpm >= 0 ? "+" : ""}${errCpm.toFixed(2)} L2FC`;
+      document.getElementById("ek-mor").textContent = `${errMor >= 0 ? "+" : ""}${errMor.toFixed(2)} L2FC`;
+      document.getElementById("ek-ercc").textContent = `${Math.abs(errErcc) < 1e-9 ? "0.00" : errErcc.toFixed(2)} L2FC`;
+
+      const strat = document.getElementById("ek-strat");
+      const eb = document.getElementById("ercc-badge");
+      if (Math.abs(errMor) > 0.25) {
+        strat.textContent = "ERCC Spike-Ins!"; strat.style.color = css("--bad");
+        eb.textContent = "MoR FAILS — Need ERCC!"; eb.className = "badge bad";
+      } else if (Math.abs(errCpm) > 0.12) {
+        strat.textContent = "DESeq2 MoR OK"; strat.style.color = css("--ok");
+        eb.textContent = "CPM Biased · MoR OK"; eb.className = "badge warn";
+      } else {
+        strat.textContent = "All Agree"; strat.style.color = css("--ok");
+        eb.textContent = "Balanced Pool"; eb.className = "badge ok";
+      }
+      document.getElementById("pool-badge").textContent = `mRNA Pool: ${(res.sumTR / res.sumWT).toFixed(2)}×`;
+
+      // Canvas 1: Apparent log2FC bars for Bulk (75%) and Unchanged HK
+      const { ctx, w, h } = setupCanvas("c-norm");
+      const pad = { l: 42, r: 12, t: 20, b: 36 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const yLim = 2.0;
+      const sy = (v) => pad.t + ph * (0.5 - Math.max(-yLim, Math.min(yLim, v)) / (2 * yLim));
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (const yv of [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]) {
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+        if (Math.abs(yv - Math.round(yv)) < 0.01 || yv === 0) {
+          ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(yv.toFixed(1), pad.l - 5, sy(yv) + 3);
+        }
+      }
+      ctx.strokeStyle = css("--text"); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke();
+
+      const groups = [
+        { lbl: "True", bulk: res.trueBulk, hk: res.trueHK },
+        { lbl: "CPM", bulk: res.cpmBulk, hk: res.cpmHK },
+        { lbl: "MoR", bulk: res.morBulk, hk: res.morHK },
+        { lbl: "ERCC", bulk: res.erccBulk, hk: res.erccHK },
+      ];
+      const slot = pw / groups.length;
+      const bw2 = slot * 0.30;
+      groups.forEach((g, idx) => {
+        const cx = pad.l + slot * (idx + 0.5);
+        // Bulk bar (left)
+        const drawBar = (x0, val, col) => {
+          const y0 = sy(0), y1 = sy(val);
+          ctx.fillStyle = col;
+          ctx.fillRect(x0, Math.min(y0, y1), bw2, Math.max(2, Math.abs(y1 - y0)));
+          ctx.fillStyle = css("--text"); ctx.font = "bold 9px ui-monospace"; ctx.textAlign = "center";
+          ctx.fillText(val.toFixed(2), x0 + bw2 / 2, val >= 0 ? y1 - 4 : y1 + 10);
+        };
+        drawBar(cx - bw2 - 2, g.bulk, css("--accent"));
+        drawBar(cx + 2, g.hk, css("--warn"));
+        ctx.fillStyle = css("--muted"); ctx.font = "bold 10.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(g.lbl, cx, h - 10);
+      });
+      ctx.textAlign = "left"; ctx.font = "bold 10px system-ui";
+      ctx.fillStyle = css("--accent"); ctx.fillText("■ Bulk 75%", pad.l, 13);
+      ctx.fillStyle = css("--warn"); ctx.fillText("■ Unchanged HK (True 0)", pad.l + 78, 13);
+
+      // Canvas 2: Fixed 20M Read Simplex stacked bars (WT vs Treated)
+      const p = setupCanvas("c-pool");
+      const pctx = p.ctx, pw2 = p.w, ph2 = p.h;
+      const pp = { l: 40, r: 16, t: 24, b: 36 };
+      const ppw = pw2 - pp.l - pp.r, pph = ph2 - pp.t - pp.b;
+      pctx.clearRect(0, 0, pw2, ph2);
+
+      const cols = [css("--accent"), "#0891b2", css("--warn"), css("--bad"), css("--ok")];
+      const names = ["Bulk", "Ribo", "HK", "Chap", "ERCC"];
+      const colsData = [
+        { title: "Control (WT · 20 M)", arr: res.sharesWT },
+        { title: "Treated (20 M)", arr: res.sharesTR },
+      ];
+      const bSlot = ppw / 2, barW = bSlot * 0.56;
+      colsData.forEach((cd, ci) => {
+        const cx = pp.l + bSlot * (ci + 0.5);
+        let yCur = pp.t;
+        cd.arr.forEach((frac, fi) => {
+          const bh2 = frac * pph;
+          pctx.fillStyle = cols[fi];
+          pctx.fillRect(cx - barW / 2, yCur, barW, bh2);
+          if (bh2 >= 15) {
+            pctx.fillStyle = "#ffffff"; pctx.font = "bold 9.5px ui-monospace"; pctx.textAlign = "center";
+            pctx.fillText(`${names[fi]} ${(frac * 100).toFixed(0)}%`, cx, yCur + bh2 / 2 + 3.5);
+          }
+          yCur += bh2;
+        });
+        pctx.fillStyle = css("--muted"); pctx.font = "bold 10.5px system-ui"; pctx.textAlign = "center";
+        pctx.fillText(cd.title, cx, ph2 - 12);
+      });
+      pctx.textAlign = "left"; pctx.font = "bold 9.5px system-ui";
+      let lx = pp.l;
+      names.forEach((nm, i) => {
+        pctx.fillStyle = cols[i]; pctx.fillText(`■ ${nm}`, lx, 14);
+        lx += 48;
+      });
+    }
+
+    function renderAll() {
+      updateSliderProgress();
+      if (!document.getElementById("panel-pow").hidden) renderTab1();
+      if (!document.getElementById("panel-ercc").hidden) renderTab2();
+    }
+
+    // ---------- Wire controls ----------
+    function setPowPreset(id, n, d, a, fc) {
+      ["pre-yeast", "pre-deep", "pre-rep", "pre-clin"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.n = n; st.d = d; st.alpha = a; st.tfc = fc;
+      document.getElementById("s-n").value = n;
+      document.getElementById("s-d").value = d;
+      document.getElementById("s-a").value = a;
+      document.getElementById("s-tfc").value = fc;
+      renderAll();
+    }
+    document.getElementById("pre-yeast").onclick = () => setPowPreset("pre-yeast", 3, 20, 0.014, 1.5);
+    document.getElementById("pre-deep").onclick = () => setPowPreset("pre-deep", 3, 80, 0.014, 1.5);
+    document.getElementById("pre-rep").onclick = () => setPowPreset("pre-rep", 8, 20, 0.014, 1.5);
+    document.getElementById("pre-clin").onclick = () => setPowPreset("pre-clin", 5, 30, 0.080, 1.5);
+
+    document.getElementById("s-n").oninput = (e) => { st.n = +e.target.value; renderAll(); };
+    document.getElementById("s-d").oninput = (e) => { st.d = +e.target.value; renderAll(); };
+    document.getElementById("s-a").oninput = (e) => { st.alpha = +e.target.value; renderAll(); };
+    document.getElementById("s-tfc").oninput = (e) => { st.tfc = +e.target.value; renderAll(); };
+
+    function setErccPreset(id, glob, chap, ribo) {
+      ["e-wt", "e-hs", "e-myc"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.glob = glob; st.chap = chap; st.ribo = ribo;
+      document.getElementById("s-glob").value = glob;
+      document.getElementById("s-chap").value = chap;
+      document.getElementById("s-ribo").value = ribo;
+      renderAll();
+    }
+    document.getElementById("e-wt").onclick = () => setErccPreset("e-wt", 1.0, 1, 1.0);
+    document.getElementById("e-hs").onclick = () => setErccPreset("e-hs", 1.0, 20, 0.55);
+    document.getElementById("e-myc").onclick = () => setErccPreset("e-myc", 2.5, 1, 1.0);
+
+    document.getElementById("s-glob").oninput = (e) => { st.glob = +e.target.value; renderAll(); };
+    document.getElementById("s-chap").oninput = (e) => { st.chap = +e.target.value; renderAll(); };
+    document.getElementById("s-ribo").oninput = (e) => { st.ribo = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+
