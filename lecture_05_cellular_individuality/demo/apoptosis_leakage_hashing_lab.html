@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Mitochondrial Apoptotic Leakage &amp; Cell Hashing Super-Loading Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 135px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); white-space: nowrap; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.4px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.2px; margin-bottom: 6px; gap: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent); white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 266px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.4px; color: var(--muted); }
+    .kpi-val { font-size: 12.8px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Apoptotic leakage and cell hashing labs">
+    <button type="button" role="tab" id="tab-mt" aria-selected="true">1. Apoptotic Cytoplasmic Leakage &amp; MT-% Spike</button>
+    <button type="button" role="tab" id="tab-hash" aria-selected="false">2. Cell Hashing (HTO) &amp; Super-Loading Optimizer</button>
+  </div>
+
+  <!-- TAB 1: MT Leakage -->
+  <div role="tabpanel" id="panel-mt" aria-labelledby="tab-mt">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Cell state presets">
+        <button type="button" class="btn active" id="m-ok">Healthy PBMC (2% MT)</button>
+        <button type="button" class="btn" id="m-mad">PBMC3k 3-MAD Border</button>
+        <button type="button" class="btn" id="m-husk">Apoptotic Husk (50% MT)</button>
+        <button type="button" class="btn" id="m-card">Cardiomyocyte (12% MT₀)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Cytoplasmic Leakage (f_leak)</span><span class="ctrl-val" id="v-fl">0%</span></span>
+        <input type="range" id="s-fl" min="0" max="98" step="1" value="0"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Intact Baseline MT₀ (%)</span><span class="ctrl-val" id="v-mt0">2.0%</span></span>
+        <input type="range" id="s-mt0" min="1.0" max="15.0" step="0.5" value="2.0"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Damaged Suspension Cells</span><span class="ctrl-val" id="v-dmg">10%</span></span>
+        <input type="range" id="s-dmg" min="5" max="45" step="5" value="10"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Observed pct_counts_mt vs. Cytoplasmic Leakage</span>
+          <span class="badge ok" id="mt-badge">MT: 2.0%</span>
+        </div>
+        <canvas id="c-mt"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Remaining Cell Compartment UMIs (Intact vs. Leaked)</span>
+          <span class="badge" id="soup-badge">Soup: —</span>
+        </div>
+        <canvas id="c-comp"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Observed Cell MT-%</div><div class="kpi-val" id="mk-mt">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Retained Total UMIs</div><div class="kpi-val" id="mk-umi">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Est. Soup UMIs / Empty</div><div class="kpi-val" id="mk-soup">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">PBMC3k 3-MAD Status</div><div class="kpi-val" id="mk-stat">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Cell Hashing Super-Loading -->
+  <div role="tabpanel" id="panel-hash" aria-labelledby="tab-hash" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Multiplexing presets">
+        <button type="button" class="btn" id="h-std">Standard 1-Sample (5k)</button>
+        <button type="button" class="btn" id="h-bad">Unhashed Super-Load (25k)</button>
+        <button type="button" class="btn active" id="h-8x">8-Plex HTO Super-Load (25k)</button>
+        <button type="button" class="btn" id="h-16x">16-Donor demuxlet (30k)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Recovered Barcodes / Lane</span><span class="ctrl-val" id="v-nrec">25,000</span></span>
+        <input type="range" id="s-nrec" min="2000" max="35000" step="1000" value="25000"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Multiplexed Samples (S)</span><span class="ctrl-val" id="v-s">8 samples</span></span>
+        <input type="range" id="s-s" min="1" max="16" step="1" value="8"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>10x Lane Reagent Cost</span><span class="ctrl-val" id="v-cost">$2,200</span></span>
+        <input type="range" id="s-cost" min="1500" max="3500" step="100" value="2200"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Lane Yield: Clean Singlets vs. Caught &amp; Hidden Doublets</span>
+          <span class="badge ok" id="h-badge">Hidden: 3.0%</span>
+        </div>
+        <canvas id="c-hash"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Hidden Intra-Sample Doublet Rate vs. Lane Loading</span>
+          <span class="badge" id="hc-badge">$275 / sample</span>
+        </div>
+        <canvas id="c-hcurve"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Clean Singlets Recovered</div><div class="kpi-val" id="hk-sing">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Doublets Caught by HTO</div><div class="kpi-val" id="hk-caught">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Hidden Doublet Rate</div><div class="kpi-val" id="hk-hid">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Reagent Cost / Sample</div><div class="kpi-val" id="hk-cost">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function mtLeakagePct(fLeak, mt0Frac) {
+      const den = mt0Frac + (1.0 - mt0Frac) * (1.0 - fLeak);
+      return 100.0 * (mt0Frac / den);
+    }
+
+    function hashingSuperloadingMetrics(nRecovered, nSamples, ratePer1k = 0.008) {
+      const rhoTot = Math.min(0.45, ratePer1k * (nRecovered / 1000.0));
+      const cleanSinglets = nRecovered * (1.0 - rhoTot);
+      const totalDoublets = nRecovered * rhoTot;
+      const resolvedDoublets = totalDoublets * ((nSamples - 1.0) / nSamples);
+      const hiddenDoublets = totalDoublets / nSamples;
+      const retained = cleanSinglets + hiddenDoublets;
+      const hiddenRate = retained > 0 ? hiddenDoublets / retained : 0.0;
+      return { rhoTot, cleanSinglets, resolvedDoublets, hiddenDoublets, hiddenRate };
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme-change") applyTheme(e.data.theme);
+    });
+    try {
+      const pTheme = window.parent?.document?.documentElement?.getAttribute("data-theme");
+      if (pTheme) applyTheme(pTheme);
+    } catch (_) {}
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect();
+      const w = Math.max(240, Math.round(r.width));
+      const h = Math.max(180, Math.round(r.height));
+      if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        const on = i === idx;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.tabIndex = i === 0 ? 0 : -1;
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { activateTab((i + 1) % tabs.length); tabs[(i + 1) % tabs.length].focus(); }
+        else if (e.key === "ArrowLeft") { activateTab((i - 1 + tabs.length) % tabs.length); tabs[(i - 1 + tabs.length) % tabs.length].focus(); }
+        else if (e.key === "Home") { activateTab(0); tabs[0].focus(); }
+        else if (e.key === "End") { activateTab(tabs.length - 1); tabs[tabs.length - 1].focus(); }
+      });
+    });
+
+    // ---------- State ----------
+    const st = {
+      fLeak: 0.0, mt0: 0.02, dmgFrac: 0.10,
+      nRec: 25000, S: 8, cost: 2200,
+    };
+
+    function updateSliderProgress() {
+      document.querySelectorAll('input[type="range"]').forEach((el) => {
+        const p = ((+el.value - +el.min) / (+el.max - +el.min)) * 100;
+        el.style.setProperty("--progress", p.toFixed(1) + "%");
+      });
+    }
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-fl").textContent = `${Math.round(st.fLeak * 100)}%`;
+      document.getElementById("v-mt0").textContent = `${(st.mt0 * 100).toFixed(1)}%`;
+      document.getElementById("v-dmg").textContent = `${Math.round(st.dmgFrac * 100)}%`;
+
+      const mtPct = mtLeakagePct(st.fLeak, st.mt0);
+      const baseUmis = 2400;
+      const mtUmis = baseUmis * st.mt0;
+      const cytoRet = baseUmis * (1 - st.mt0) * (1 - st.fLeak);
+      const totRet = mtUmis + cytoRet;
+      // Ambient soup per empty droplet scales with damaged suspension fraction (at ~10% dmg -> ~18 UMIs, 45% -> ~81 UMIs)
+      const soupUmis = Math.round(180 * st.dmgFrac);
+
+      document.getElementById("mk-mt").textContent = `${mtPct.toFixed(2)}%`;
+      document.getElementById("mk-umi").textContent = `${Math.round(totRet).toLocaleString()} UMIs`;
+      document.getElementById("mk-soup").textContent = `~${soupUmis} UMIs`;
+
+      const stEl = document.getElementById("mk-stat");
+      const mb = document.getElementById("mt-badge");
+      mb.textContent = `MT: ${mtPct.toFixed(1)}%`;
+      if (mtPct <= 4.43) {
+        stEl.textContent = "Pass (≤ 4.43%)"; stEl.style.color = css("--ok"); mb.className = "badge ok";
+      } else if (mtPct <= 15.0) {
+        stEl.textContent = "Flagged (> 3-MAD)"; stEl.style.color = css("--warn"); mb.className = "badge warn";
+      } else {
+        stEl.textContent = "Apoptotic Husk!"; stEl.style.color = css("--bad"); mb.className = "badge bad";
+      }
+      document.getElementById("soup-badge").textContent = `Soup: ~${soupUmis} UMIs/drop`;
+
+      // Canvas 1: MT% curve vs f_leak
+      const { ctx, w, h } = setupCanvas("c-mt");
+      const pad = { l: 42, r: 14, t: 18, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const yMax = Math.max(65, Math.min(100, Math.ceil(mtLeakagePct(0.98, st.mt0) * 1.1 / 10) * 10));
+      const sx = (f) => pad.l + f * pw;
+      const sy = (v) => pad.t + ph * (1 - Math.min(yMax, v) / yMax);
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yv = (yMax * g) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "right";
+        ctx.fillText(`${yv.toFixed(0)}%`, pad.l - 5, sy(yv) + 3);
+      }
+
+      // PBMC3k 3-MAD line
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--ok");
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(4.43)); ctx.lineTo(w - pad.r, sy(4.43)); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = css("--ok"); ctx.font = "bold 9.5px system-ui"; ctx.textAlign = "left";
+      ctx.fillText("PBMC3k 3-MAD (4.43%)", pad.l + 6, sy(4.43) - 4);
+
+      ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 98; i++) {
+        const f = i / 100;
+        const v = mtLeakagePct(f, st.mt0);
+        if (i === 0) ctx.moveTo(sx(f), sy(v)); else ctx.lineTo(sx(f), sy(v));
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = mtPct > 15 ? css("--bad") : mtPct > 4.43 ? css("--warn") : css("--ok");
+      ctx.beginPath(); ctx.arc(sx(st.fLeak), sy(mtPct), 5.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("Cytoplasmic Leakage f_leak (0% → 98%)", pad.l + pw / 2, h - 6);
+
+      // Canvas 2: Compartment retention bar chart
+      const b = setupCanvas("c-comp");
+      const bctx = b.ctx, bw = b.w, bh = b.h;
+      const bp = { l: 44, r: 16, t: 22, b: 36 };
+      const bpw = bw - bp.l - bp.r, bph = bh - bp.t - bp.b;
+      bctx.clearRect(0, 0, bw, bh);
+
+      const cols = [
+        { lbl: "Intact Cell\n(Before Stress)", cyto: baseUmis * (1 - st.mt0), mt: mtUmis },
+        { lbl: "Current Droplet\n(Observed Cell)", cyto: cytoRet, mt: mtUmis },
+      ];
+      const slot = bpw / 2, barW = slot * 0.54;
+      const bsy = (v) => bp.t + bph * (1 - v / (baseUmis * 1.12));
+
+      cols.forEach((c2, idx) => {
+        const cx = bp.l + slot * (idx + 0.5);
+        const y0 = bsy(0), yMt = bsy(c2.mt), yTot = bsy(c2.mt + c2.cyto);
+        bctx.fillStyle = css("--bad");
+        bctx.fillRect(cx - barW / 2, yMt, barW, Math.max(3, y0 - yMt));
+        bctx.fillStyle = css("--accent");
+        bctx.fillRect(cx - barW / 2, yTot, barW, Math.max(1, yMt - yTot));
+        bctx.fillStyle = css("--text"); bctx.font = "bold 10.5px ui-monospace"; bctx.textAlign = "center";
+        bctx.fillText(`${Math.round(c2.mt + c2.cyto)} UMIs`, cx, yTot - 5);
+        bctx.fillStyle = css("--muted"); bctx.font = "10px system-ui";
+        c2.lbl.split("\n").forEach((ln, li) => bctx.fillText(ln, cx, bh - 22 + li * 12));
+      });
+      bctx.textAlign = "left"; bctx.font = "bold 10px system-ui";
+      bctx.fillStyle = css("--accent"); bctx.fillText("■ Cytoplasmic mRNA", bp.l, 14);
+      bctx.fillStyle = css("--bad"); bctx.fillText("■ Trapped MT- mRNA", bp.l + 125, 14);
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-nrec").textContent = st.nRec.toLocaleString();
+      document.getElementById("v-s").textContent = st.S === 1 ? "1 sample" : `${st.S} samples`;
+      document.getElementById("v-cost").textContent = `$${st.cost.toLocaleString()}`;
+
+      const m = hashingSuperloadingMetrics(st.nRec, st.S);
+      const hidPct = m.hiddenRate * 100;
+      const costPerSample = st.cost / st.S;
+
+      document.getElementById("hk-sing").textContent = Math.round(m.cleanSinglets).toLocaleString();
+      document.getElementById("hk-caught").textContent = Math.round(m.resolvedDoublets).toLocaleString();
+      document.getElementById("hk-hid").textContent = `${hidPct.toFixed(2)}%`;
+      document.getElementById("hk-cost").textContent = `$${Math.round(costPerSample).toLocaleString()}`;
+
+      const hb = document.getElementById("h-badge");
+      hb.textContent = `Hidden: ${hidPct.toFixed(1)}%`;
+      hb.className = "badge " + (hidPct <= 4.0 ? "ok" : hidPct <= 8.0 ? "warn" : "bad");
+      document.getElementById("hc-badge").textContent = `$${Math.round(costPerSample)} / sample`;
+
+      // Canvas 1: Stacked bar of recovered barcodes (Clean, Caught, Hidden)
+      const { ctx, w, h } = setupCanvas("c-hash");
+      const pad = { l: 48, r: 16, t: 24, b: 38 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const bars = [
+        { lbl: "Clean\nSinglets", val: m.cleanSinglets, col: css("--ok") },
+        { lbl: "Caught by HTO\n(Inter-Sample)", val: m.resolvedDoublets, col: css("--accent") },
+        { lbl: "Hidden Doublets\n(Intra-Sample)", val: m.hiddenDoublets, col: css("--bad") },
+      ];
+      const yMax = Math.max(st.nRec * 1.05, 5000);
+      const sy = (v) => pad.t + ph * (1 - v / yMax);
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yv = (yMax * g) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "right";
+        ctx.fillText(`${(yv / 1000).toFixed(0)}k`, pad.l - 5, sy(yv) + 3);
+      }
+
+      const slot = pw / 3, bw2 = slot * 0.56;
+      bars.forEach((b2, idx) => {
+        const cx = pad.l + slot * (idx + 0.5);
+        const yTop = sy(b2.val), yBot = sy(0);
+        ctx.fillStyle = b2.col;
+        ctx.fillRect(cx - bw2 / 2, yTop, bw2, Math.max(2, yBot - yTop));
+        ctx.fillStyle = css("--text"); ctx.font = "bold 10.5px ui-monospace"; ctx.textAlign = "center";
+        ctx.fillText(Math.round(b2.val).toLocaleString(), cx, yTop - 5);
+        ctx.fillStyle = css("--muted"); ctx.font = "9.8px system-ui";
+        b2.lbl.split("\n").forEach((ln, li) => ctx.fillText(ln, cx, h - 22 + li * 12));
+      });
+
+      // Canvas 2: Hidden doublet % vs lane loading for S=1 vs active S
+      const c2 = setupCanvas("c-hcurve");
+      const c2x = c2.ctx, cw = c2.w, ch = c2.h;
+      const cp = { l: 40, r: 14, t: 18, b: 30 };
+      const cpw = cw - cp.l - cp.r, cph = ch - cp.t - cp.b;
+      c2x.clearRect(0, 0, cw, ch);
+
+      const csx = (nk) => cp.l + ((nk - 2) / 33) * cpw;
+      const csy = (p) => cp.t + cph * (1 - p / 32);
+
+      c2x.strokeStyle = css("--border"); c2x.lineWidth = 1;
+      for (const pv of [0, 8, 16, 24, 32]) {
+        c2x.beginPath(); c2x.moveTo(cp.l, csy(pv)); c2x.lineTo(cw - cp.r, csy(pv)); c2x.stroke();
+        c2x.fillStyle = css("--muted"); c2x.font = "9.5px system-ui"; c2x.textAlign = "right";
+        c2x.fillText(`${pv}%`, cp.l - 5, csy(pv) + 3);
+      }
+      // 5% ceiling
+      c2x.save(); c2x.setLineDash([4, 4]); c2x.strokeStyle = css("--muted");
+      c2x.beginPath(); c2x.moveTo(cp.l, csy(5)); c2x.lineTo(cw - cp.r, csy(5)); c2x.stroke();
+      c2x.restore();
+
+      const drawH = (sVal, col, dashed) => {
+        c2x.save(); if (dashed) c2x.setLineDash([5, 4]);
+        c2x.strokeStyle = col; c2x.lineWidth = dashed ? 1.8 : 2.5;
+        c2x.beginPath();
+        for (let nk = 2; nk <= 35; nk++) {
+          const hr = hashingSuperloadingMetrics(nk * 1000, sVal).hiddenRate * 100;
+          if (nk === 2) c2x.moveTo(csx(nk), csy(hr)); else c2x.lineTo(csx(nk), csy(hr));
+        }
+        c2x.stroke(); c2x.restore();
+      };
+      drawH(1, css("--bad"), true);
+      drawH(st.S, css("--accent"), false);
+
+      c2x.fillStyle = css("--accent"); c2x.beginPath(); c2x.arc(csx(st.nRec / 1000), csy(hidPct), 5, 0, Math.PI * 2); c2x.fill();
+      c2x.textAlign = "left"; c2x.font = "bold 10px system-ui";
+      c2x.fillStyle = css("--bad"); c2x.fillText("-- Unhashed (S=1)", cp.l + 6, cp.t + 12);
+      c2x.fillStyle = css("--accent"); c2x.fillText(`— Active (${st.S}-Plex)`, cp.l + 6, cp.t + 25);
+      c2x.fillStyle = css("--muted"); c2x.font = "10px system-ui"; c2x.textAlign = "center";
+      c2x.fillText("Recovered Barcodes / Lane (2k–35k)", cp.l + cpw / 2, ch - 6);
+    }
+
+    function renderAll() {
+      updateSliderProgress();
+      if (!document.getElementById("panel-mt").hidden) renderTab1();
+      if (!document.getElementById("panel-hash").hidden) renderTab2();
+    }
+
+    // ---------- Wire controls ----------
+    function setMtPreset(id, flPct, mt0Pct, dmgPct) {
+      ["m-ok", "m-mad", "m-husk", "m-card"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.fLeak = flPct / 100; st.mt0 = mt0Pct / 100; st.dmgFrac = dmgPct / 100;
+      document.getElementById("s-fl").value = flPct;
+      document.getElementById("s-mt0").value = mt0Pct;
+      document.getElementById("s-dmg").value = dmgPct;
+      renderAll();
+    }
+    document.getElementById("m-ok").onclick = () => setMtPreset("m-ok", 0, 2.0, 10);
+    document.getElementById("m-mad").onclick = () => setMtPreset("m-mad", 56, 2.0, 15);
+    document.getElementById("m-husk").onclick = () => setMtPreset("m-husk", 98, 2.0, 35);
+    document.getElementById("m-card").onclick = () => setMtPreset("m-card", 0, 12.0, 10);
+    document.getElementById("s-fl").oninput = (e) => { st.fLeak = +e.target.value / 100; renderAll(); };
+    document.getElementById("s-mt0").oninput = (e) => { st.mt0 = +e.target.value / 100; renderAll(); };
+    document.getElementById("s-dmg").oninput = (e) => { st.dmgFrac = +e.target.value / 100; renderAll(); };
+
+    function setHashPreset(id, nRec, S) {
+      ["h-std", "h-bad", "h-8x", "h-16x"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.nRec = nRec; st.S = S;
+      document.getElementById("s-nrec").value = nRec;
+      document.getElementById("s-s").value = S;
+      renderAll();
+    }
+    document.getElementById("h-std").onclick = () => setHashPreset("h-std", 5000, 1);
+    document.getElementById("h-bad").onclick = () => setHashPreset("h-bad", 25000, 1);
+    document.getElementById("h-8x").onclick = () => setHashPreset("h-8x", 25000, 8);
+    document.getElementById("h-16x").onclick = () => setHashPreset("h-16x", 30000, 16);
+    document.getElementById("s-nrec").oninput = (e) => { st.nRec = +e.target.value; renderAll(); };
+    document.getElementById("s-s").oninput = (e) => { st.S = +e.target.value; renderAll(); };
+    document.getElementById("s-cost").oninput = (e) => { st.cost = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+
