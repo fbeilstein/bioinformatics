@@ -58,9 +58,9 @@ Unlike genomic DNA (where every locus is present at ~2 copies/cell), cellular to
 
 :::matrix { cols="0.95fr 1.05fr" gap="28px" }
 [[0,0]]
-![Eukaryotic 80S Ribosome Structure](lecture_04_transcribing_the_message/images/wiki_80s_ribosome.png){ width=84% center }
+![3dmol](lecture_04_transcribing_the_message/structures/rrna_1c2x.pdb){width=100% height=360px style=cartoon color=spectrum spin=false bg=#f8fafc border-radius: 10px; border: 1px solid var(--border-color);}
 
-*Eukaryotic 80S ribosome (rRNA helices + proteins; PDB 2XZM/4A17). Credit: Fvoigtsh, CC BY-SA 3.0 (Wikimedia Commons).*
+*Interactive 3D: Folded 120-nt 5S ribosomal RNA (PDB `1C2X`, 5'→3' spectrum; drag to rotate, scroll to zoom).*
 
 [[0,1]]
 ### Cellular RNA Mass Budget (Homework Task 5, Q2)
@@ -163,9 +163,9 @@ Illumina SBS DNA polymerases cannot read single-stranded RNA directly — every 
 
 :::matrix { cols="0.88fr 1.12fr" gap="28px" }
 [[0,0]]
-![Reverse Transcriptase Structure Showing Polymerase and Nuclease Active Sites](lecture_04_transcribing_the_message/images/wiki_reverse_transcriptase.png){ width=90% center }
+![3dmol](lecture_04_transcribing_the_message/structures/rt_4pqu.pdb){width=100% height=370px style=cartoon color=spectrum highlight="703,704,705,706,707,708,709,710,711,712,713,714,715,716,717,718,719,720,721,722,723,805,806,807,808,809,810,811,812,813,814,815,816,817,818,819,820,821,822" hlStyle=stick hlColor=element pocket="443,478,498:crimson:0.45" zoomTo=all spin=false bg=#f8fafc border-radius: 10px; border: 1px solid var(--border-color);}
 
-*Reverse Transcriptase heterodimer (HIV-1 RT, PDB 3KLF) gripping an RNA:DNA duplex across its polymerase and RNase H nuclease domains. Commercial lab RTs (engineered M-MLV / SuperScript) share this fold with RNase H mutated out. Credit: Splette, CC BY-SA 3.0 (Wikimedia Commons).*
+*Interactive 3D: Reverse Transcriptase (PDB `4PQU`, 2.5 Å) gripping an **RNA:DNA hybrid** (sticks) with its **RNase H pocket** in crimson — mutated out in lab SuperScript IV (drag to rotate, scroll to zoom).*
 
 [[0,1]]
 ### Enzymatic Chemistry of cDNA Synthesis
