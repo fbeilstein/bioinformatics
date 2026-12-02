@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sort-seq FACS Binning &amp; Global vs. Specific Thermodynamic Epistasis Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --panel: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.13);
+      --blue: #2563eb;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --canvas-bg: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #a78bfa;
+        --accent-soft: rgba(167, 139, 250, 0.16);
+        --blue: #60a5fa;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --canvas-bg: #0b1220;
+      }
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #a78bfa;
+      --accent-soft: rgba(167, 139, 250, 0.16);
+      --blue: #60a5fa;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --canvas-bg: #0b1220;
+    }
+    :root.light-theme { color-scheme: light; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 10px 12px;
+      line-height: 1.35;
+      accent-color: var(--accent);
+    }
+    .tabs-bar { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; }
+    .tab-btn {
+      position: relative; background: transparent; border: none; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; padding: 6px 12px 8px; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] { color: var(--accent); }
+    .tab-btn[aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    .panel-wrap[hidden] { display: none; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .preset-label { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+    .chip {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .chip.active, .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 8px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .kpi .k-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .k-val { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+
+    .canvas-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .card-title { font-size: 11.2px; font-weight: 700; }
+    .badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; font-family: ui-monospace, monospace; }
+    .badge.ok { background: rgba(22, 163, 74, 0.16); color: var(--ok); }
+    .badge.warn { background: rgba(217, 119, 6, 0.16); color: var(--warn); }
+    .badge.bad { background: rgba(220, 38, 38, 0.16); color: var(--bad); }
+
+    canvas {
+      width: 100%; height: 194px; display: block;
+      background: var(--canvas-bg); border-radius: 6px; border: 1px solid var(--border);
+    }
+    .controls {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .controls.four { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 10.6px; font-weight: 600; margin-bottom: 3px; }
+    .ctrl label span.val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--accent); }
+    @supports not (accent-color: auto) {
+      input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px; background: var(--border); }
+    }
+    .sub-note { font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="tabs-bar" role="tablist" aria-label="Sort-seq Binning and Thermodynamic Epistasis Lab">
+    <button type="button" role="tab" id="tab-sort" class="tab-btn" aria-selected="true">1. FACS-seq / Sort-seq Binning</button>
+    <button type="button" role="tab" id="tab-epi" class="tab-btn" aria-selected="false">2. Global Cliff vs. 3D Contact Epistasis</button>
+  </div>
+
+  <!-- TAB 1: SORT-SEQ FACS BINNING -->
+  <div id="panel-sort" class="panel-wrap" role="tabpanel" aria-labelledby="tab-sort">
+    <div class="preset-row">
+      <span class="preset-label">Presets:</span>
+      <button type="button" class="chip active" id="s-sark">Sarkisyan 8-Bin (WT μ=3.2)</button>
+      <button type="button" class="chip" id="s-2bin">Coarse 2-Bin Gate (High Bias!)</button>
+      <button type="button" class="chip" id="s-mid">Partial Loss (μ=2.1, 8-Bin)</button>
+      <button type="button" class="chip" id="s-dark">Dark Mutant (μ=0.4, 8-Bin)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">True log10 F</div><div class="k-val" id="ks-true">—</div></div>
+      <div class="kpi"><div class="k-lbl">Estimated μ̂_v</div><div class="k-val" id="ks-hat">—</div></div>
+      <div class="kpi"><div class="k-lbl">Binning Bias</div><div class="k-val" id="ks-bias">—</div></div>
+      <div class="kpi"><div class="k-lbl">Peak Bin</div><div class="k-val" id="ks-peak">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Cell Fluorescence PDF &amp; FACS Sort Gates</span>
+          <span class="badge ok" id="b-k">8 Bins</span>
+        </div>
+        <canvas id="c-pdf"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Sequenced Read Fraction per FACS Bin</span>
+          <span class="badge ok" id="b-bias">Bias</span>
+        </div>
+        <canvas id="c-bins"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="sl-k">FACS Bins K <span class="val" id="v-k">8 bins</span></label>
+        <input id="sl-k" type="range" min="2" max="8" step="1" value="8" />
+      </div>
+      <div class="ctrl">
+        <label for="sl-mu">True Variant μ <span class="val" id="v-mu">3.20</span></label>
+        <input id="sl-mu" type="range" min="0.20" max="3.80" step="0.05" value="3.20" />
+      </div>
+      <div class="ctrl">
+        <label for="sl-sig">Cell Noise σ_cell <span class="val" id="v-sig">0.35</span></label>
+        <input id="sl-sig" type="range" min="0.15" max="0.80" step="0.05" value="0.35" />
+      </div>
+    </div>
+    <div class="sub-note">Sort-seq reconstructs continuous fluorescence μ̂_v = Σ w_b·m_b from discrete FACS bin sequencing. Using only 2 bins introduces huge midpoint bias; 8 bins (Sarkisyan) recover μ to ±0.02!</div>
+  </div>
+
+  <!-- TAB 2: THERMODYNAMIC EPISTASIS -->
+  <div id="panel-epi" class="panel-wrap" role="tabpanel" aria-labelledby="tab-epi" hidden>
+    <div class="preset-row">
+      <span class="preset-label">Regimes:</span>
+      <button type="button" class="chip active" id="e-glob">Global Cliff Epistasis (ΔΔG_int=0)</button>
+      <button type="button" class="chip" id="e-comp">3D Compensatory Rescue (ΔΔG_int=−2.2)</button>
+      <button type="button" class="chip" id="e-stab">Hyper-Stable WT (ΔG_wt=−4.0)</button>
+      <button type="button" class="chip" id="e-clash">3D Steric Clash (ΔΔG_int=+2.0)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Single f(A), f(B)</div><div class="k-val" id="ke-sng">—</div></div>
+      <div class="kpi"><div class="k-lbl">Double f(AB)</div><div class="k-val" id="ke-ab">—</div></div>
+      <div class="kpi"><div class="k-lbl">Additive ΔF_A+B</div><div class="k-val" id="ke-add">—</div></div>
+      <div class="kpi"><div class="k-lbl">Observed ε_obs</div><div class="k-val" id="ke-epi">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Boltzmann Folding Sigmoid  f(ΔG)</span>
+          <span class="badge warn" id="b-dgab">ΔG_AB</span>
+        </div>
+        <canvas id="c-sig"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Log-Fitness: Additive Expectation vs. True AB</span>
+          <span class="badge bad" id="b-epi">ε_obs</span>
+        </div>
+        <canvas id="c-bar"></canvas>
+      </div>
+    </div>
+
+    <div class="controls four">
+      <div class="ctrl">
+        <label for="se-wt">ΔG_wt <span class="val" id="ve-wt">−2.0</span></label>
+        <input id="se-wt" type="range" min="-4.2" max="-0.4" step="0.1" value="-2.0" />
+      </div>
+      <div class="ctrl">
+        <label for="se-a">ΔΔG_A <span class="val" id="ve-a">+1.4</span></label>
+        <input id="se-a" type="range" min="-1.0" max="3.0" step="0.1" value="1.4" />
+      </div>
+      <div class="ctrl">
+        <label for="se-b">ΔΔG_B <span class="val" id="ve-b">+1.4</span></label>
+        <input id="se-b" type="range" min="-1.0" max="3.0" step="0.1" value="1.4" />
+      </div>
+      <div class="ctrl">
+        <label for="se-int">3D ΔΔG_int <span class="val" id="ve-int">0.0</span></label>
+        <input id="se-int" type="range" min="-3.0" max="2.5" step="0.1" value="0.0" />
+      </div>
+    </div>
+    <div class="sub-note">Even with ZERO 3D contact (ΔΔG_int = 0), two mild +1.4 kcal/mol mutations cross the Boltzmann cliff together (f_AB = 20.6%, ε_obs = −1.00). Compensatory 3D packing (ΔΔG_int = −2.2) flips ε_obs strongly positive (+0.50)!</div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function erfcExact(x) {
+      const ax = Math.abs(x);
+      let ans;
+      if (ax < 0.46875) {
+        let term = ax, sum = ax;
+        for (let n = 1; n < 25; n++) { term *= -ax * ax / n; sum += term / (2 * n + 1); }
+        ans = 1.0 - (2.0 / Math.sqrt(Math.PI)) * sum;
+      } else if (ax <= 4.0) {
+        const p = [5.64188496988670089e-1, 8.88314979438837594e00, 6.61191906371416295e01, 2.98635138197400131e02, 8.81952221241769090e02, 1.71204761263407058e03, 2.05107837782607147e03, 1.23033935479799725e03, 2.15311535474403846e-8];
+        const q = [1.57449261107098347e01, 1.17693950891312499e02, 5.37181101862009858e02, 1.62138957456669019e03, 3.29079923573345963e03, 4.36261909014324716e03, 3.43936767414372164e03, 1.23033935480374942e03];
+        let xnum = p[8] * ax, xden = ax;
+        for (let i = 0; i < 7; i++) { xnum = (xnum + p[i]) * ax; xden = (xden + q[i]) * ax; }
+        ans = (xnum + p[7]) / (xden + q[7]) * Math.exp(-ax * ax);
+      } else {
+        const y = 1.0 / (ax * ax);
+        const p = [3.05326634961232344e-1, 3.60344899949804439e-1, 1.25781726111229246e-1, 1.60837851487422766e-2, 6.58749161529837803e-4, 1.63153871373020978e-2];
+        const q = [2.56852019228982242e00, 1.87295284992346047e00, 5.27905102951428412e-1, 6.05183413124413191e-2, 2.33520497626869185e-3];
+        let xnum = p[5] * y, xden = y;
+        for (let i = 0; i < 4; i++) { xnum = (xnum + p[i]) * y; xden = (xden + q[i]) * y; }
+        ans = (Math.exp(-ax * ax) / ax) * (1.0 / Math.sqrt(Math.PI) - y * (xnum + p[4]) / (xden + q[4]));
+      }
+      return x >= 0 ? ans : 2.0 - ans;
+    }
+
+    function normCdf(x) {
+      return 0.5 * erfcExact(-x / Math.SQRT2);
+    }
+
+    function sortseqBinEstimate(muTrue, sigmaCell, kBins, lo = 0.0, hi = 4.0) {
+      const width = (hi - lo) / kBins;
+      const weights = [], mids = [];
+      for (let b = 0; b < kBins; b++) {
+        const e0 = lo + b * width;
+        const e1 = lo + (b + 1) * width;
+        mids.push(0.5 * (e0 + e1));
+        let w;
+        if (b === 0) w = normCdf((e1 - muTrue) / sigmaCell);
+        else if (b === kBins - 1) w = 1.0 - normCdf((e0 - muTrue) / sigmaCell);
+        else w = normCdf((e1 - muTrue) / sigmaCell) - normCdf((e0 - muTrue) / sigmaCell);
+        weights.push(Math.max(0.0, w));
+      }
+      let wSum = 0.0, num = 0.0;
+      for (let b = 0; b < kBins; b++) { wSum += weights[b]; num += weights[b] * mids[b]; }
+      const muHat = wSum > 0.0 ? num / wSum : muTrue;
+      return { weights, mids, muHat, bias: muHat - muTrue };
+    }
+
+    function boltzmannFolded(dgKcal, rt = 0.592) {
+      const z = dgKcal / rt;
+      if (z > 40.0) return 0.0;
+      if (z < -40.0) return 1.0;
+      return 1.0 / (1.0 + Math.exp(z));
+    }
+
+    function thermoEpistasisMetrics(dgWt, ddgA, ddgB, ddgInt = 0.0, rt = 0.592) {
+      const fWt = boltzmannFolded(dgWt, rt);
+      const fA = boltzmannFolded(dgWt + ddgA, rt);
+      const fB = boltzmannFolded(dgWt + ddgB, rt);
+      const dgAb = dgWt + ddgA + ddgB + ddgInt;
+      const fAb = boltzmannFolded(dgAb, rt);
+      const eps = 1e-6;
+      const dfA = Math.log((fA + eps) / (fWt + eps));
+      const dfB = Math.log((fB + eps) / (fWt + eps));
+      const dfAb = Math.log((fAb + eps) / (fWt + eps));
+      const epiObs = dfAb - (dfA + dfB);
+      return { fWt, fA, fB, fAb, dfA, dfB, dfAb, epiObs, dgAb };
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme") applyTheme(e.data.theme);
+    });
+    const urlTheme = new URLSearchParams(location.search).get("theme");
+    if (urlTheme === "dark" || urlTheme === "light") applyTheme(urlTheme);
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(200, rect.width || 280);
+      const h = Math.max(150, rect.height || 194);
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = [document.getElementById("tab-sort"), document.getElementById("tab-epi")];
+    const panels = [document.getElementById("panel-sort"), document.getElementById("panel-epi")];
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
+        t.tabIndex = i === idx ? 0 : -1;
+        panels[i].hidden = i !== idx;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { const n = (i + 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+        if (e.key === "ArrowLeft") { const n = (i + tabs.length - 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+      });
+    });
+
+    const st = { k: 8, mu: 3.20, sig: 0.35, dgWt: -2.0, ddgA: 1.4, ddgB: 1.4, ddgInt: 0.0 };
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-k").textContent = `${st.k} bins`;
+      document.getElementById("v-mu").textContent = st.mu.toFixed(2);
+      document.getElementById("v-sig").textContent = st.sig.toFixed(2);
+
+      const est = sortseqBinEstimate(st.mu, st.sig, st.k, 0.0, 4.0);
+      let pkIdx = 0;
+      for (let i = 1; i < est.weights.length; i++) if (est.weights[i] > est.weights[pkIdx]) pkIdx = i;
+
+      document.getElementById("ks-true").textContent = st.mu.toFixed(2);
+      document.getElementById("ks-hat").textContent = est.muHat.toFixed(2);
+      document.getElementById("ks-bias").textContent = `${est.bias >= 0 ? "+" : "−"}${Math.abs(est.bias).toFixed(2)}`;
+      document.getElementById("ks-peak").textContent = `Bin ${pkIdx + 1}/${st.k}`;
+
+      document.getElementById("b-k").textContent = `${st.k} Gates`;
+      const bb = document.getElementById("b-bias");
+      bb.textContent = `|Δ| = ${Math.abs(est.bias).toFixed(2)}`;
+      bb.className = "badge " + (Math.abs(est.bias) <= 0.06 ? "ok" : Math.abs(est.bias) <= 0.20 ? "warn" : "bad");
+
+      // Canvas 1: Continuous fluorescence Gaussian PDF + FACS gate lines
+      {
+        const { ctx, w, h } = setupCanvas("c-pdf");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 28, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const sx = (x) => pad.l + (x / 4.0) * pw;
+        const yMax = 1.0 / (st.sig * Math.sqrt(2 * Math.PI)) * 1.15;
+        const sy = (y) => pad.t + ph * (1 - y / yMax);
+
+        // Shaded alternating FACS gates
+        const gw = 4.0 / st.k;
+        for (let b = 0; b < st.k; b++) {
+          ctx.fillStyle = b % 2 === 0 ? "rgba(124,58,237,0.06)" : "rgba(37,99,235,0.06)";
+          ctx.fillRect(sx(b * gw), pad.t, sx((b + 1) * gw) - sx(b * gw), ph);
+          ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(sx(b * gw), pad.t); ctx.lineTo(sx(b * gw), pad.t + ph); ctx.stroke();
+        }
+        ctx.strokeStyle = css("--border"); ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke();
+
+        // Gaussian curve
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const x = (i / 160) * 4.0;
+          const z = (x - st.mu) / st.sig;
+          const y = Math.exp(-0.5 * z * z) / (st.sig * Math.sqrt(2 * Math.PI));
+          if (i === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+        }
+        ctx.stroke();
+
+        // True mu (green) & estimated mu_hat (red dashed)
+        ctx.strokeStyle = css("--ok"); ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(sx(st.mu), pad.t); ctx.lineTo(sx(st.mu), pad.t + ph); ctx.stroke();
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(sx(est.muHat), pad.t); ctx.lineTo(sx(est.muHat), pad.t + ph); ctx.stroke(); ctx.restore();
+
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("log10 Fluorescence (0 = Dark → 4 = Bright WT)", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Sequenced bin weights
+      {
+        const { ctx, w, h } = setupCanvas("c-bins");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const sy = (v) => pad.t + ph * (1 - v);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${Math.round(yv * 100)}%`, pad.l - 4, sy(yv) + 3);
+        }
+        const bw = pw / st.k;
+        est.weights.forEach((wv, b) => {
+          const x = pad.l + b * bw + 4;
+          const barW = Math.max(8, bw - 8);
+          ctx.fillStyle = b === pkIdx ? css("--ok") : css("--blue");
+          ctx.fillRect(x, sy(wv), barW, sy(0) - sy(wv));
+          ctx.fillStyle = css("--text"); ctx.font = "9px ui-monospace"; ctx.textAlign = "center";
+          ctx.fillText(`B${b + 1}`, x + barW / 2, h - 8);
+        });
+      }
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      const fmt = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+      document.getElementById("ve-wt").textContent = fmt(st.dgWt);
+      document.getElementById("ve-a").textContent = fmt(st.ddgA);
+      document.getElementById("ve-b").textContent = fmt(st.ddgB);
+      document.getElementById("ve-int").textContent = fmt(st.ddgInt);
+
+      const m = thermoEpistasisMetrics(st.dgWt, st.ddgA, st.ddgB, st.ddgInt);
+      const addExp = m.dfA + m.dfB;
+
+      document.getElementById("ke-sng").textContent = `${(m.fA * 100).toFixed(0)}%, ${(m.fB * 100).toFixed(0)}%`;
+      document.getElementById("ke-ab").textContent = `${(m.fAb * 100).toFixed(1)}%`;
+      document.getElementById("ke-add").textContent = `${addExp >= 0 ? "+" : "−"}${Math.abs(addExp).toFixed(2)}`;
+      document.getElementById("ke-epi").textContent = `${m.epiObs >= 0 ? "+" : "−"}${Math.abs(m.epiObs).toFixed(2)}`;
+
+      const bd = document.getElementById("b-dgab");
+      bd.textContent = `ΔG_AB = ${fmt(m.dgAb)}`;
+      bd.className = "badge " + (m.dgAb <= -0.8 ? "ok" : m.dgAb <= 0.5 ? "warn" : "bad");
+      const be = document.getElementById("b-epi");
+      be.textContent = `ε = ${m.epiObs >= 0 ? "+" : "−"}${Math.abs(m.epiObs).toFixed(2)}`;
+      be.className = "badge " + (m.epiObs > 0.15 ? "ok" : Math.abs(m.epiObs) <= 0.15 ? "warn" : "bad");
+
+      // Canvas 1: Boltzmann sigmoid with WT, A, B, AB points
+      {
+        const { ctx, w, h } = setupCanvas("c-sig");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const xMin = -5.0, xMax = 4.0;
+        const sx = (x) => pad.l + ((Math.max(xMin, Math.min(xMax, x)) - xMin) / (xMax - xMin)) * pw;
+        const sy = (y) => pad.t + ph * (1 - y);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${Math.round(yv * 100)}%`, pad.l - 4, sy(yv) + 3);
+        }
+
+        ctx.strokeStyle = css("--blue"); ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 150; i++) {
+          const x = xMin + (i / 150) * (xMax - xMin);
+          const y = boltzmannFolded(x);
+          if (i === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+        }
+        ctx.stroke();
+
+        const pts = [
+          { x: st.dgWt, y: m.fWt, col: css("--ok"), lbl: "WT" },
+          { x: st.dgWt + st.ddgA, y: m.fA, col: css("--warn"), lbl: "A" },
+          { x: st.dgWt + st.ddgB, y: m.fB, col: css("--warn"), lbl: "B" },
+          { x: m.dgAb, y: m.fAb, col: css("--bad"), lbl: "AB" },
+        ];
+        pts.forEach((pt, idx) => {
+          ctx.fillStyle = pt.col;
+          ctx.beginPath(); ctx.arc(sx(pt.x), sy(pt.y), 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pt.col; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
+          ctx.fillText(pt.lbl, sx(pt.x), sy(pt.y) - (idx === 2 ? 17 : 8));
+        });
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Folding Free Energy ΔG (−5 → +4 kcal/mol)", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Bar comparison of ΔF_A, ΔF_B, Additive (A+B), True AB
+      {
+        const { ctx, w, h } = setupCanvas("c-bar");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 38, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const vals = [m.dfA, m.dfB, addExp, m.dfAb];
+        const labs = ["ΔF(A)", "ΔF(B)", "Add(A+B)", "Obs(AB)"];
+        const cols = [css("--warn"), css("--warn"), css("--muted"), m.epiObs > 0.15 ? css("--ok") : css("--bad")];
+        const maxAbs = Math.max(2.0, ...vals.map((v) => Math.abs(v))) * 1.15;
+        const yMin = -maxAbs, yMax = Math.max(0.6, maxAbs * 0.35);
+        const sy = (v) => pad.t + ph * (1 - (Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin));
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+        ctx.fillText("0.0", pad.l - 4, sy(0) + 3);
+
+        const bw = pw / vals.length;
+        vals.forEach((v, i) => {
+          const x = pad.l + i * bw + 8;
+          const barW = Math.max(14, bw - 16);
+          const y0 = sy(0), y1 = sy(v);
+          ctx.fillStyle = cols[i];
+          ctx.fillRect(x, Math.min(y0, y1), barW, Math.max(2, Math.abs(y1 - y0)));
+          ctx.fillStyle = css("--text"); ctx.font = "bold 8.5px ui-monospace"; ctx.textAlign = "center";
+          ctx.fillText(labs[i], x + barW / 2, h - 8);
+        });
+      }
+    }
+
+    function renderAll() {
+      if (!panels[0].hidden) renderTab1();
+      if (!panels[1].hidden) renderTab2();
+    }
+
+    // ---------- Wire Controls ----------
+    function setSortPreset(id, k, mu, sig) {
+      ["s-sark", "s-2bin", "s-mid", "s-dark"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.k = k; st.mu = mu; st.sig = sig;
+      document.getElementById("sl-k").value = k;
+      document.getElementById("sl-mu").value = mu;
+      document.getElementById("sl-sig").value = sig;
+      renderAll();
+    }
+    document.getElementById("s-sark").onclick = () => setSortPreset("s-sark", 8, 3.20, 0.35);
+    document.getElementById("s-2bin").onclick = () => setSortPreset("s-2bin", 2, 3.20, 0.35);
+    document.getElementById("s-mid").onclick = () => setSortPreset("s-mid", 8, 2.10, 0.40);
+    document.getElementById("s-dark").onclick = () => setSortPreset("s-dark", 8, 0.40, 0.35);
+    document.getElementById("sl-k").oninput = (e) => { st.k = +e.target.value; renderAll(); };
+    document.getElementById("sl-mu").oninput = (e) => { st.mu = +e.target.value; renderAll(); };
+    document.getElementById("sl-sig").oninput = (e) => { st.sig = +e.target.value; renderAll(); };
+
+    function setEpiPreset(id, wt, a, b, intg) {
+      ["e-glob", "e-comp", "e-stab", "e-clash"].forEach((k) => document.getElementById(k).classList.toggle("active", k === id));
+      st.dgWt = wt; st.ddgA = a; st.ddgB = b; st.ddgInt = intg;
+      document.getElementById("se-wt").value = wt;
+      document.getElementById("se-a").value = a;
+      document.getElementById("se-b").value = b;
+      document.getElementById("se-int").value = intg;
+      renderAll();
+    }
+    document.getElementById("e-glob").onclick = () => setEpiPreset("e-glob", -2.0, 1.4, 1.4, 0.0);
+    document.getElementById("e-comp").onclick = () => setEpiPreset("e-comp", -2.0, 1.4, 1.4, -2.2);
+    document.getElementById("e-stab").onclick = () => setEpiPreset("e-stab", -4.0, 1.4, 1.4, 0.0);
+    document.getElementById("e-clash").onclick = () => setEpiPreset("e-clash", -2.0, 0.5, 0.5, 2.0);
+    document.getElementById("se-wt").oninput = (e) => { st.dgWt = +e.target.value; renderAll(); };
+    document.getElementById("se-a").oninput = (e) => { st.ddgA = +e.target.value; renderAll(); };
+    document.getElementById("se-b").oninput = (e) => { st.ddgB = +e.target.value; renderAll(); };
+    document.getElementById("se-int").oninput = (e) => { st.ddgInt = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>

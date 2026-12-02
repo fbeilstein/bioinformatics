@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DMS Library Mutagenesis, Coverage &amp; Growth Enrichment Shot-Noise Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --panel: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.13);
+      --purple: #7c3aed;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --canvas-bg: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.16);
+        --purple: #a78bfa;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --canvas-bg: #0b1220;
+      }
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --purple: #a78bfa;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --canvas-bg: #0b1220;
+    }
+    :root.light-theme { color-scheme: light; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 10px 12px;
+      line-height: 1.35;
+      accent-color: var(--accent);
+    }
+    .tabs-bar { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; }
+    .tab-btn {
+      position: relative; background: transparent; border: none; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; padding: 6px 12px 8px; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] { color: var(--accent); }
+    .tab-btn[aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    .panel-wrap[hidden] { display: none; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .preset-label { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+    .chip {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .chip.active, .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 8px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .kpi .k-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .k-val { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+
+    .canvas-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .card-title { font-size: 11.2px; font-weight: 700; }
+    .badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; font-family: ui-monospace, monospace; }
+    .badge.ok { background: rgba(22, 163, 74, 0.16); color: var(--ok); }
+    .badge.warn { background: rgba(217, 119, 6, 0.16); color: var(--warn); }
+    .badge.bad { background: rgba(220, 38, 38, 0.16); color: var(--bad); }
+
+    canvas {
+      width: 100%; height: 194px; display: block;
+      background: var(--canvas-bg); border-radius: 6px; border: 1px solid var(--border);
+    }
+    .controls {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+    .ctrl label span.val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--accent); }
+    @supports not (accent-color: auto) {
+      input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px; background: var(--border); }
+    }
+    .sub-note { font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="tabs-bar" role="tablist" aria-label="DMS Library Planning and Growth Enrichment Lab">
+    <button type="button" role="tab" id="tab-lib" class="tab-btn" aria-selected="true">1. Library Mutagenesis &amp; Coverage</button>
+    <button type="button" role="tab" id="tab-grow" class="tab-btn" aria-selected="false">2. Growth Enrichment &amp; Shot Noise</button>
+  </div>
+
+  <!-- TAB 1: LIBRARY MUTAGENESIS -->
+  <div id="panel-lib" class="panel-wrap" role="tabpanel" aria-labelledby="tab-lib">
+    <div class="preset-row">
+      <span class="preset-label">Presets:</span>
+      <button type="button" class="chip active" id="l-gfp-ep">avGFP epPCR (L=238, λ=3.7)</button>
+      <button type="button" class="chip" id="l-gfp-1">avGFP Singles Peak (λ=1.0)</button>
+      <button type="button" class="chip" id="l-gb1">GB1 Oligo Library (L=56)</button>
+      <button type="button" class="chip" id="l-mpro">Mpro Full DMS (L=306)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">19L Single Space</div><div class="k-val" id="kl-space">—</div></div>
+      <div class="kpi"><div class="k-lbl">epPCR P(k=1)</div><div class="k-val" id="kl-p1">—</div></div>
+      <div class="kpi"><div class="k-lbl">Library Captured</div><div class="k-val" id="kl-comp">—</div></div>
+      <div class="kpi"><div class="k-lbl">Reads (100× Oligo)</div><div class="k-val" id="kl-reads">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">epPCR Poisson Mutation Load  P(k; λ)</span>
+          <span class="badge ok" id="b-lam">λ = 3.7</span>
+        </div>
+        <canvas id="c-pois"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Variant Completeness  1 − exp(−N / 19L)</span>
+          <span class="badge ok" id="b-comp">Captured</span>
+        </div>
+        <canvas id="c-comp"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="s-len">Protein Length L <span class="val" id="v-len">238 aa</span></label>
+        <input id="s-len" type="range" min="40" max="400" step="2" value="238" />
+      </div>
+      <div class="ctrl">
+        <label for="s-lam">epPCR Rate λ <span class="val" id="v-lam">3.70 muts</span></label>
+        <input id="s-lam" type="range" min="0.1" max="5.0" step="0.1" value="3.7" />
+      </div>
+      <div class="ctrl">
+        <label for="s-tr">Transformants N <span class="val" id="v-tr">15,000</span></label>
+        <input id="s-tr" type="range" min="2.7" max="5.3" step="0.02" value="4.176" />
+      </div>
+    </div>
+    <div class="sub-note">epPCR peaks at just 36.8% clean singles (λ = 1.0) while Sarkisyan used λ = 3.7 (88.4% multi-mutants) to map epistasis; covering 99% of 19L singles requires ~4.6× library oversampling!</div>
+  </div>
+
+  <!-- TAB 2: GROWTH ENRICHMENT & SHOT NOISE -->
+  <div id="panel-grow" class="panel-wrap" role="tabpanel" aria-labelledby="tab-grow" hidden>
+    <div class="preset-row">
+      <span class="preset-label">Scenarios:</span>
+      <button type="button" class="chip active" id="g-del">Deleterious (Δr=−0.4, 100×)</button>
+      <button type="button" class="chip" id="g-shal">Shallow Trap (10 reads!)</button>
+      <button type="button" class="chip" id="g-ben">Beneficial Gain (Δr=+0.3)</button>
+      <button type="button" class="chip" id="g-dead">Lethal Dropout (Δr=−0.8)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Log-Fitness F_v</div><div class="k-val" id="kg-fit">—</div></div>
+      <div class="kpi"><div class="k-lbl">Post Reads c_post</div><div class="k-val" id="kg-post">—</div></div>
+      <div class="kpi"><div class="k-lbl">Shot Noise σ_F</div><div class="k-val" id="kg-se">—</div></div>
+      <div class="kpi"><div class="k-lbl">95% CI Width</div><div class="k-val" id="kg-ci">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Log-Frequency Trajectory vs. WT Over Time</span>
+          <span class="badge ok" id="b-fit">F_v</span>
+        </div>
+        <canvas id="c-traj"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Shot-Noise SE  σ_F vs. Pre-Selection Depth</span>
+          <span class="badge ok" id="b-se">σ_F</span>
+        </div>
+        <canvas id="c-se"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="s-cpre">Pre Reads c_pre <span class="val" id="v-cpre">100</span></label>
+        <input id="s-cpre" type="range" min="0.70" max="3.00" step="0.02" value="2.00" />
+      </div>
+      <div class="ctrl">
+        <label for="s-dr">Growth Rate Δr <span class="val" id="v-dr">−0.40 /gen</span></label>
+        <input id="s-dr" type="range" min="-0.90" max="0.50" step="0.05" value="-0.40" />
+      </div>
+      <div class="ctrl">
+        <label for="s-gen">Generations Δt <span class="val" id="v-gen">5.0 gen</span></label>
+        <input id="s-gen" type="range" min="1.0" max="8.0" step="0.5" value="5.0" />
+      </div>
+    </div>
+    <div class="sub-note">Deleterious variants drop out exponentially (c_post = c_pre·e^{Δr·Δt}): shallow pre-selection depth (&lt; 20 reads) inflates 1/c_post shot noise until deleterious and lethal variants become indistinguishable!</div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function epPcrPoissonProbs(lam) {
+      const p0 = Math.exp(-lam);
+      const p1 = lam * p0;
+      const p2p = Math.max(0.0, 1.0 - p0 - p1);
+      return [p0, p1, p2p];
+    }
+
+    function libraryCompleteness(nTransformants, nVariants) {
+      if (nVariants <= 0.0 || nTransformants <= 0.0) return 0.0;
+      return -Math.expm1(-nTransformants / nVariants);
+    }
+
+    function growthEnrichmentMetrics(cPre, deltaR, gens, cWtPre = 2000.0) {
+      const fVal = deltaR * gens;
+      const cPost = Math.max(0.5, cPre * Math.exp(fVal));
+      const varF = (1.0 / cPre) + (1.0 / cPost) + (2.0 / cWtPre);
+      const seF = Math.sqrt(varF);
+      return { fitness: fVal, cPost, seF };
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme") applyTheme(e.data.theme);
+    });
+    const urlTheme = new URLSearchParams(location.search).get("theme");
+    if (urlTheme === "dark" || urlTheme === "light") applyTheme(urlTheme);
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(200, rect.width || 280);
+      const h = Math.max(150, rect.height || 194);
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = [document.getElementById("tab-lib"), document.getElementById("tab-grow")];
+    const panels = [document.getElementById("panel-lib"), document.getElementById("panel-grow")];
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
+        t.tabIndex = i === idx ? 0 : -1;
+        panels[i].hidden = i !== idx;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { const n = (i + 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+        if (e.key === "ArrowLeft") { const n = (i + tabs.length - 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+      });
+    });
+
+    const st = { L: 238, lam: 3.7, nTrans: 15000, cPre: 100, dR: -0.40, gens: 5.0 };
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-len").textContent = `${st.L} aa`;
+      document.getElementById("v-lam").textContent = `${st.lam.toFixed(1)} muts`;
+      document.getElementById("v-tr").textContent = Math.round(st.nTrans).toLocaleString();
+
+      const vSpace = 19 * st.L;
+      const [p0, p1, p2p] = epPcrPoissonProbs(st.lam);
+      const comp = libraryCompleteness(st.nTrans, vSpace);
+      const reads100 = vSpace * 100;
+
+      document.getElementById("kl-space").textContent = vSpace.toLocaleString();
+      document.getElementById("kl-p1").textContent = `${(p1 * 100).toFixed(1)}%`;
+      document.getElementById("kl-comp").textContent = `${(comp * 100).toFixed(1)}%`;
+      document.getElementById("kl-reads").textContent = reads100 >= 1e6 ? `${(reads100 / 1e6).toFixed(2)}M` : `${(reads100 / 1e3).toFixed(0)}k`;
+
+      const bl = document.getElementById("b-lam");
+      bl.textContent = `Multi ${(p2p * 100).toFixed(1)}%`;
+      bl.className = "badge " + (p1 >= 0.30 ? "ok" : "warn");
+      const bc = document.getElementById("b-comp");
+      bc.textContent = `${(comp * 100).toFixed(1)}%`;
+      bc.className = "badge " + (comp >= 0.95 ? "ok" : comp >= 0.80 ? "warn" : "bad");
+
+      // Canvas 1: Poisson k=0, 1, 2, 3, 4, 5+ bar chart
+      {
+        const { ctx, w, h } = setupCanvas("c-pois");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const probs = [];
+        let acc = 0.0, fact = 1.0;
+        for (let k = 0; k <= 5; k++) {
+          if (k > 0) fact *= k;
+          const pk = Math.pow(st.lam, k) * Math.exp(-st.lam) / fact;
+          probs.push(pk); acc += pk;
+        }
+        probs.push(Math.max(0.0, 1.0 - acc));
+        const labels = ["0(WT)", "1", "2", "3", "4", "5", "6+"];
+        const sy = (v) => pad.t + ph * (1 - v);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.25, 0.5, 0.75, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          if (yv === 0 || yv === 0.5 || yv === 1.0) {
+            ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+            ctx.fillText(`${Math.round(yv * 100)}%`, pad.l - 4, sy(yv) + 3);
+          }
+        }
+        const bw = pw / probs.length;
+        probs.forEach((pv, i) => {
+          const x = pad.l + i * bw + 4;
+          const barW = Math.max(8, bw - 8);
+          ctx.fillStyle = i === 0 ? css("--muted") : i === 1 ? css("--accent") : css("--purple");
+          ctx.fillRect(x, sy(pv), barW, sy(0) - sy(pv));
+          ctx.fillStyle = css("--text"); ctx.font = "8.5px ui-monospace"; ctx.textAlign = "center";
+          ctx.fillText(labels[i], x + barW / 2, h - 8);
+        });
+      }
+
+      // Canvas 2: Coupon-collector completeness vs oversampling N / (19L)
+      {
+        const { ctx, w, h } = setupCanvas("c-comp");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const rMax = 8.0;
+        const sx = (r) => pad.l + (Math.min(r, rMax) / rMax) * pw;
+        const sy = (v) => pad.t + ph * (1 - v);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 0.95, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          if (yv !== 0.95) {
+            ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+            ctx.fillText(`${Math.round(yv * 100)}%`, pad.l - 4, sy(yv) + 3);
+          }
+        }
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--ok"); ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0.95)); ctx.lineTo(w - pad.r, sy(0.95)); ctx.stroke(); ctx.restore();
+
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const r = (i / 120) * rMax;
+          const v = -Math.expm1(-r);
+          if (i === 0) ctx.moveTo(sx(r), sy(v)); else ctx.lineTo(sx(r), sy(v));
+        }
+        ctx.stroke();
+
+        const ratio = st.nTrans / vSpace;
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(ratio), sy(comp), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Library Oversampling Ratio  N / (19L)  (0× → 8×)", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-cpre").textContent = `${Math.round(st.cPre)}`;
+      document.getElementById("v-dr").textContent = `${st.dR >= 0 ? "+" : "−"}${Math.abs(st.dR).toFixed(2)} /gen`;
+      document.getElementById("v-gen").textContent = `${st.gens.toFixed(1)} gen`;
+
+      const m = growthEnrichmentMetrics(st.cPre, st.dR, st.gens);
+      const ci95 = 1.96 * m.seF;
+
+      document.getElementById("kg-fit").textContent = `${m.fitness >= 0 ? "+" : "−"}${Math.abs(m.fitness).toFixed(2)}`;
+      document.getElementById("kg-post").textContent = m.cPost < 10 ? m.cPost.toFixed(1) : Math.round(m.cPost).toLocaleString();
+      document.getElementById("kg-se").textContent = `±${m.seF.toFixed(2)}`;
+      document.getElementById("kg-ci").textContent = `±${ci95.toFixed(2)}`;
+
+      const bf = document.getElementById("b-fit");
+      bf.textContent = `F = ${m.fitness.toFixed(2)}`;
+      bf.className = "badge " + (m.fitness >= -0.3 ? "ok" : m.fitness >= -2.5 ? "warn" : "bad");
+      const bs = document.getElementById("b-se");
+      bs.textContent = `σ_F = ${m.seF.toFixed(2)}`;
+      bs.className = "badge " + (m.seF <= 0.30 ? "ok" : m.seF <= 0.65 ? "warn" : "bad");
+
+      // Canvas 1: Log-enrichment trajectory over generations with 95% CI bar at endpoint
+      {
+        const { ctx, w, h } = setupCanvas("c-traj");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 38, r: 16, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const tMax = 8.0, yMin = -6.0, yMax = 3.5;
+        const sx = (t) => pad.l + (t / tMax) * pw;
+        const sy = (y) => pad.t + ph * (1 - (Math.max(yMin, Math.min(yMax, y)) - yMin) / (yMax - yMin));
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [-4, -2, 0, 2]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(yv.toFixed(0), pad.l - 4, sy(yv) + 3);
+        }
+        // WT baseline (F = 0)
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke(); ctx.restore();
+
+        // Variant trajectory
+        ctx.strokeStyle = st.dR >= 0 ? css("--ok") : css("--bad");
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(sx(0), sy(0));
+        ctx.lineTo(sx(st.gens), sy(m.fitness));
+        ctx.stroke();
+
+        // 95% CI error bar at t = gens
+        const ex = sx(st.gens);
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ex, sy(m.fitness - ci95)); ctx.lineTo(ex, sy(m.fitness + ci95));
+        ctx.moveTo(ex - 5, sy(m.fitness - ci95)); ctx.lineTo(ex + 5, sy(m.fitness - ci95));
+        ctx.moveTo(ex - 5, sy(m.fitness + ci95)); ctx.lineTo(ex + 5, sy(m.fitness + ci95));
+        ctx.stroke();
+
+        ctx.fillStyle = st.dR >= 0 ? css("--ok") : css("--bad");
+        ctx.beginPath(); ctx.arc(ex, sy(m.fitness), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Selection Generations Δt (0 → 8)  [95% CI bar]", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Shot noise SE vs log10(c_pre)
+      {
+        const { ctx, w, h } = setupCanvas("c-se");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const lMin = 0.7, lMax = 3.0, yMax = 1.65;
+        const sx = (lv) => pad.l + ((lv - lMin) / (lMax - lMin)) * pw;
+        const sy = (yv) => pad.t + ph * (1 - Math.min(yv, yMax) / yMax);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 1.0, 1.5]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(yv.toFixed(1), pad.l - 4, sy(yv) + 3);
+        }
+        // 100x vertical floor
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(sx(2.0), pad.t); ctx.lineTo(sx(2.0), pad.t + ph); ctx.stroke(); ctx.restore();
+
+        // Active curve
+        ctx.strokeStyle = css("--warn"); ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const lv = lMin + (i / 120) * (lMax - lMin);
+          const sv = growthEnrichmentMetrics(Math.pow(10, lv), st.dR, st.gens).seF;
+          if (i === 0) ctx.moveTo(sx(lv), sy(sv)); else ctx.lineTo(sx(lv), sy(sv));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(Math.log10(st.cPre)), sy(m.seF), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Pre-Selection Reads c_pre (5 → 1,000, log scale)", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    function renderAll() {
+      if (!panels[0].hidden) renderTab1();
+      if (!panels[1].hidden) renderTab2();
+    }
+
+    // ---------- Wire Controls ----------
+    function setLibPreset(id, L, lam, nTr) {
+      ["l-gfp-ep", "l-gfp-1", "l-gb1", "l-mpro"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.L = L; st.lam = lam; st.nTrans = nTr;
+      document.getElementById("s-len").value = L;
+      document.getElementById("s-lam").value = lam;
+      document.getElementById("s-tr").value = Math.log10(nTr).toFixed(4);
+      renderAll();
+    }
+    document.getElementById("l-gfp-ep").onclick = () => setLibPreset("l-gfp-ep", 238, 3.7, 15000);
+    document.getElementById("l-gfp-1").onclick = () => setLibPreset("l-gfp-1", 238, 1.0, 25000);
+    document.getElementById("l-gb1").onclick = () => setLibPreset("l-gb1", 56, 1.0, 6000);
+    document.getElementById("l-mpro").onclick = () => setLibPreset("l-mpro", 306, 1.0, 30000);
+    document.getElementById("s-len").oninput = (e) => { st.L = +e.target.value; renderAll(); };
+    document.getElementById("s-lam").oninput = (e) => { st.lam = +e.target.value; renderAll(); };
+    document.getElementById("s-tr").oninput = (e) => { st.nTrans = Math.pow(10, +e.target.value); renderAll(); };
+
+    function setGrowPreset(id, cPre, dR, gens) {
+      ["g-del", "g-shal", "g-ben", "g-dead"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.cPre = cPre; st.dR = dR; st.gens = gens;
+      document.getElementById("s-cpre").value = Math.log10(cPre).toFixed(4);
+      document.getElementById("s-dr").value = dR;
+      document.getElementById("s-gen").value = gens;
+      renderAll();
+    }
+    document.getElementById("g-del").onclick = () => setGrowPreset("g-del", 100, -0.40, 5.0);
+    document.getElementById("g-shal").onclick = () => setGrowPreset("g-shal", 10, -0.40, 5.0);
+    document.getElementById("g-ben").onclick = () => setGrowPreset("g-ben", 100, 0.30, 5.0);
+    document.getElementById("g-dead").onclick = () => setGrowPreset("g-dead", 100, -0.80, 5.0);
+    document.getElementById("s-cpre").oninput = (e) => { st.cPre = Math.pow(10, +e.target.value); renderAll(); };
+    document.getElementById("s-dr").oninput = (e) => { st.dR = +e.target.value; renderAll(); };
+    document.getElementById("s-gen").oninput = (e) => { st.gens = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+
