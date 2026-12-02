@@ -279,7 +279,6 @@ Test rigid-body superposition live: **(1)** in **Tab 1**, step from **Raw Frames
 <iframe src="lecture_07_folding_the_molecular_machine/demo/kabsch_superposition_lab.html" title="Interactive 3D Kabsch SVD Superposition, Chirality Trap and TM-Score Lab" style="width: 100%; height: 590px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--secondary-bg);"></iframe>
 
 ---
-
 # $\text{SE}(3)$-Invariant Distance Geometry & Contact Maps
 
 Can we compare protein folds and detect secondary structure *without* solving any alignment or choosing any global coordinate frame? Yes — move to **pairwise internal distances**!
@@ -290,7 +289,7 @@ Can we compare protein folds and detect secondary structure *without* solving an
 Define the symmetric $N \times N$ $C\alpha$ Euclidean distance matrix $D_{ij} = \lVert \mathbf{x}\_i - \mathbf{x}\_j \rVert_2$. Under any rigid motion $\mathbf{x}\_i' = R\mathbf{x}\_i + \mathbf{t}$ with $R \in \text{SO}(3)$:
 $$
 \begin{aligned}
-D_{ij}' &= \lVert (R\mathbf{x}\_i + \mathbf{t}) - (R\mathbf{x}\_j + \mathbf{t}) \rVert_2 \\
+D_{ij}' &= \lVert (R\mathbf{x}\_i + \mathbf{t}) - (R\mathbf{x}\_j + \mathbf{t}) \rVert_2 \\\\
 &= \lVert R(\mathbf{x}\_i - \mathbf{x}\_j) \rVert_2 = \lVert \mathbf{x}\_i - \mathbf{x}\_j \rVert_2 = D_{ij}
 \end{aligned}
 $$

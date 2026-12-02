@@ -40,7 +40,7 @@ In Lectures 1–3 we sequenced **static genomic DNA** (exact nucleotide coordina
 :::matrix { .cards cols="1fr 1fr 1fr" gap="18px" }
 [[0,0]]{ .purple }
 ### 1. RNA Isolation & Fragmentation
-Why raw total RNA wastes `>95%` of reads on rRNA, how `RIN` degradation creates **3' coverage bias**, and how $\text{Mg}^{2+}$ fragmentation creates `kallisto`'s `eff_length`.
+Why raw total RNA wastes `>95%` of reads on rRNA, how `RIN` degradation creates **3' coverage bias**, and how $\ce{Mg^{2+}}$ fragmentation creates `kallisto`'s `eff_length`.
 
 [[0,1]]{ .orange }
 ### 2. RT, Strandedness & Duplicates
@@ -147,7 +147,7 @@ Mature mRNAs span `300 nt` to `>100 kb`, whereas Illumina short-read flow cells 
 
 [[0,1]]
 ### Physical Origin of `eff_length`
-- **Divalent-cation hydrolysis:** Heating enriched RNA at **$94^\circ\text{C}$ for `4–8 min`** with $\text{Mg}^{2+}$ or $\text{Zn}^{2+}$ randomly cleaves phosphodiester bonds into a tight Gaussian insert size ($\bar{L}\_{\text{frag}} \approx 200\text{ bp}$, $\sigma \approx 20\text{ bp}$ — the exact `-l 200 -s 20` flags in Part 4!).
+- **Divalent-cation hydrolysis:** Heating enriched RNA at **$94^\circ\text{C}$ for `4–8 min`** with $\ce{Mg^{2+}}$ or $\ce{Zn^{2+}}$ randomly cleaves phosphodiester bonds into a tight Gaussian insert size ($\bar{L}\_{\text{frag}} \approx 200\text{ bp}$, $\sigma \approx 20\text{ bp}$ — the exact `-l 200 -s 20` flags in Part 4!).
 - **Geometric effective length:** A fragment of length $\bar{L}\_{\text{frag}}$ can start only at positions $1, \dots, \ell_t - \bar{L}\_{\text{frag}} + 1$:
 $$
 \tilde{\ell}\_t = \max\bigl(0,\ \ell_t - \bar{L}\_{\text{frag}} + 1\bigr)
@@ -458,7 +458,7 @@ Every algorithmic formula and QC safeguard you implement in Parts 3 and 4 exists
 | :--- | :--- | :--- |
 | **`82%` rRNA mass in raw total RNA** | Unenriched reads fail to match cDNA index | **Poly-A / Ribo-depletion** + `kallisto` **`p_pseudoaligned` (`70–90%` vs. `<50%` alarm)** |
 | **RNase hydrolysis (`RIN < 6` FFPE)** | Exponential 3' pileup under Poly-A capture | Switch to **rRNA depletion**; audit gene-body coverage & match `RIN` across groups |
-| **$\text{Mg}^{2+}$ fragmentation (`~200 bp`)** | Longer mRNAs yield more fragments per copy | **`eff_length`** $\tilde{\ell}\_t = \ell_t - \bar{L}\_{\text{frag}} + 1$ in `kallisto` EM, `--single -l 200 -s 20`, & `TPM` |
+| **$\ce{Mg^{2+}}$ fragmentation (`~200 bp`)** | Longer mRNAs yield more fragments per copy | **`eff_length`** $\tilde{\ell}\_t = \ell_t - \bar{L}\_{\text{frag}} + 1$ in `kallisto` EM, `--single -l 200 -s 20`, & `TPM` |
 | **Random-hexamer (`N₆`) RT priming** | Jagged A/C/G/T wave across read positions `1–12` | **Do NOT hard-trim**; model sequence bias via `kallisto --bias` / `salmon --seqBias` |
 | **dUTP / UNG strand marking** | `R1` antisense, `R2` sense (`RF` library) | Pass matching strand flag (`--rf-stranded`); mismatch drops `p_pseudoaligned < 5%` |
 | **High-expression start collisions (`SSA1`)** | `310k` reads across `1,730` starts (`160×`/base) | **Never run `samtools markdup`** without UMIs; feed raw `est_counts` into `PyDESeq2` |
@@ -478,7 +478,7 @@ Every algorithmic formula and QC safeguard you implement in Parts 3 and 4 exists
 - Raw RNA is `82%` rRNA, `1–5%` mRNA
 - **Poly-A** (`93%` exonic) vs. **Ribo-Dep** (FFPE/lncRNA)
 - `RIN < 6` $\implies$ exponential **3' bias**
-- $\text{Mg}^{2+}$ fragmentation $\implies \bar{L}\_{\text{frag}} \approx 200\text{ bp}$
+- $\ce{Mg^{2+}}$ fragmentation $\implies \bar{L}\_{\text{frag}} \approx 200\text{ bp}$
 - Creates `kallisto` **`eff_length` $\tilde{\ell}\_t$**
 
 [[0,1]]{ .orange }

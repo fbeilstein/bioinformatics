@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solution NMR NOE Distance Ruler, Karplus Dihedrals &amp; TROSY Tumbling Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --panel: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.13);
+      --blue: #2563eb;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --canvas-bg: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #a78bfa;
+        --accent-soft: rgba(167, 139, 250, 0.16);
+        --blue: #60a5fa;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --canvas-bg: #0b1220;
+      }
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #a78bfa;
+      --accent-soft: rgba(167, 139, 250, 0.16);
+      --blue: #60a5fa;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --canvas-bg: #0b1220;
+    }
+    :root.light-theme { color-scheme: light; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 10px 12px;
+      line-height: 1.35;
+      accent-color: var(--accent);
+    }
+    .tabs-bar { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; }
+    .tab-btn {
+      position: relative; background: transparent; border: none; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; padding: 6px 12px 8px; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] { color: var(--accent); }
+    .tab-btn[aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    .panel-wrap[hidden] { display: none; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .preset-label { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+    .chip {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .chip.active, .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 8px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .kpi .k-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .k-val { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+
+    .canvas-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .card-title { font-size: 11.2px; font-weight: 700; }
+    .badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; font-family: ui-monospace, monospace; }
+    .badge.ok { background: rgba(22, 163, 74, 0.16); color: var(--ok); }
+    .badge.warn { background: rgba(217, 119, 6, 0.16); color: var(--warn); }
+    .badge.bad { background: rgba(220, 38, 38, 0.16); color: var(--bad); }
+
+    canvas {
+      width: 100%; height: 194px; display: block;
+      background: var(--canvas-bg); border-radius: 6px; border: 1px solid var(--border);
+    }
+    .controls {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .controls.two { grid-template-columns: repeat(2, 1fr); }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+    .ctrl label span.val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--accent); }
+    @supports not (accent-color: auto) {
+      input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px; background: var(--border); }
+    }
+    .toggle-row { display: flex; gap: 6px; align-items: center; }
+    .sub-note { font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="tabs-bar" role="tablist" aria-label="Solution NMR Restraints and Tumbling Lab">
+    <button type="button" role="tab" id="tab-noe" class="tab-btn" aria-selected="true">1. NOE (r⁻⁶) &amp; Karplus ³J(φ)</button>
+    <button type="button" role="tab" id="tab-t2" class="tab-btn" aria-selected="false">2. Tumbling τ_c, T₂ Wall &amp; ²H-TROSY</button>
+  </div>
+
+  <!-- TAB 1: NOE & KARPLUS -->
+  <div id="panel-noe" class="panel-wrap" role="tabpanel" aria-labelledby="tab-noe">
+    <div class="preset-row">
+      <span class="preset-label">Motifs:</span>
+      <button type="button" class="chip active" id="n-alpha">α-Helix (r=2.8 Å, φ=−60°)</button>
+      <button type="button" class="chip" id="n-beta">β-Sheet (r=2.2 Å, φ=−120°)</button>
+      <button type="button" class="chip" id="n-long">Long-Range Contact (r=4.6 Å)</button>
+      <button type="button" class="chip" id="n-far">No NOE (r=5.8 Å, φ=+60°)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">NOE Rel. Int.</div><div class="k-val" id="kn-int">—</div></div>
+      <div class="kpi"><div class="k-lbl">NOE Tier</div><div class="k-val" id="kn-tier">—</div></div>
+      <div class="kpi"><div class="k-lbl">Karplus ³J(φ)</div><div class="k-val" id="kn-j3">—</div></div>
+      <div class="kpi"><div class="k-lbl">Backbone Hint</div><div class="k-val" id="kn-sec">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Dipolar NOE Intensity  I ∝ (2.5 / r)⁶</span>
+          <span class="badge ok" id="b-noe">r_HH</span>
+        </div>
+        <canvas id="c-noe"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Karplus Curve  ³J(HN–Hα) vs. φ</span>
+          <span class="badge ok" id="b-kar">³J (Hz)</span>
+        </div>
+        <canvas id="c-kar"></canvas>
+      </div>
+    </div>
+
+    <div class="controls two">
+      <div class="ctrl">
+        <label for="s-r">Proton Distance r_HH <span class="val" id="v-r">2.80 Å</span></label>
+        <input id="s-r" type="range" min="2.00" max="6.20" step="0.05" value="2.80" />
+      </div>
+      <div class="ctrl">
+        <label for="s-phi">Backbone Dihedral φ <span class="val" id="v-phi">−60°</span></label>
+        <input id="s-phi" type="range" min="-180" max="180" step="2" value="-60" />
+      </div>
+    </div>
+    <div class="sub-note">NOEs measure through-space distances up to ~5 Å (generating sparse MDS contact maps), while Karplus ³J(φ) distinguishes α-helices (~4 Hz) from extended β-sheets (~9–10 Hz) and breaks mirror symmetry!</div>
+  </div>
+
+  <!-- TAB 2: TUMBLING T2 & TROSY -->
+  <div id="panel-t2" class="panel-wrap" role="tabpanel" aria-labelledby="tab-t2" hidden>
+    <div class="preset-row">
+      <span class="preset-label">Proteins:</span>
+      <button type="button" class="chip active" id="t-ubq">Ubiquitin (8.6 kDa, Std)</button>
+      <button type="button" class="chip" id="t-mpro">Mpro Monomer (34 kDa, Std)</button>
+      <button type="button" class="chip" id="t-ms-std">Malate Synthase (82 kDa, Std!)</button>
+      <button type="button" class="chip" id="t-ms-tr">Malate Synthase (82 kDa, ²H-TROSY)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Tumbling τ_c</div><div class="k-val" id="kt-tc">—</div></div>
+      <div class="kpi"><div class="k-lbl">Std HSQC Δν</div><div class="k-val" id="kt-std">—</div></div>
+      <div class="kpi"><div class="k-lbl">²H-TROSY Δν</div><div class="k-val" id="kt-tr">—</div></div>
+      <div class="kpi"><div class="k-lbl">Active Peak SNR</div><div class="k-val" id="kt-snr">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Simulated Amide ¹H Lorentzian Resonance</span>
+          <span class="badge ok" id="b-peak">Sharp</span>
+        </div>
+        <canvas id="c-peak"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Linewidth Δν₁/₂ vs. Molecular Weight</span>
+          <span class="badge ok" id="b-mode">Std HSQC</span>
+        </div>
+        <canvas id="c-mw"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="s-mw">Molecular Weight <span class="val" id="v-mw">8.6 kDa</span></label>
+        <input id="s-mw" type="range" min="5" max="120" step="0.5" value="8.6" />
+      </div>
+      <div class="ctrl">
+        <label for="s-temp">Buffer Temp T <span class="val" id="v-temp">298 K (25°C)</span></label>
+        <input id="s-temp" type="range" min="278" max="318" step="1" value="298" />
+      </div>
+      <div class="ctrl">
+        <label>Pulse Sequence <span class="val" id="v-seq">Std HSQC</span></label>
+        <div class="toggle-row">
+          <button type="button" class="chip active" id="m-std">Std ¹H-¹⁵N</button>
+          <button type="button" class="chip" id="m-trosy">²H-TROSY</button>
+        </div>
+      </div>
+    </div>
+    <div class="sub-note">Larger proteins tumble slowly (τ_c ∝ MW), accelerating T₂ spin-spin dephasing until standard HSQC peaks flatten into noise above ~40 kDa. Warming the buffer &amp; switching to ²H-TROSY sharpens peaks >3×!</div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function nmrNoeIntensity(rAng, rRef = 2.5) {
+      return Math.pow(rRef / rAng, 6);
+    }
+
+    function nmrKarplusJ3(phiDeg, a = 6.51, b = -1.76, c = 1.60) {
+      const theta = (phiDeg - 60.0) * (Math.PI / 180.0);
+      const ct = Math.cos(theta);
+      return a * ct * ct + b * ct + c;
+    }
+
+    function nmrTauCNs(mwKda, tempK = 298.0) {
+      const viscRatio = Math.exp(1800.0 * (1.0 / tempK - 1.0 / 298.0));
+      return 0.60 * mwKda * viscRatio * (298.0 / tempK);
+    }
+
+    function nmrLinewidthHz(mwKda, tempK = 298.0, trosy = false) {
+      const tc = nmrTauCNs(mwKda, tempK);
+      const r2 = trosy ? (3.0 + 0.72 * tc) : (4.0 + 2.60 * tc);
+      return r2 / Math.PI;
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme") applyTheme(e.data.theme);
+    });
+    const urlTheme = new URLSearchParams(location.search).get("theme");
+    if (urlTheme === "dark" || urlTheme === "light") applyTheme(urlTheme);
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(200, rect.width || 280);
+      const h = Math.max(150, rect.height || 194);
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = [document.getElementById("tab-noe"), document.getElementById("tab-t2")];
+    const panels = [document.getElementById("panel-noe"), document.getElementById("panel-t2")];
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
+        t.tabIndex = i === idx ? 0 : -1;
+        panels[i].hidden = i !== idx;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { const n = (i + 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+        if (e.key === "ArrowLeft") { const n = (i + tabs.length - 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+      });
+    });
+
+    const st = { r: 2.80, phi: -60, mw: 8.6, temp: 298, trosy: false };
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-r").textContent = `${st.r.toFixed(2)} Å`;
+      document.getElementById("v-phi").textContent = `${st.phi >= 0 ? "+" : "−"}${Math.abs(st.phi)}°`;
+
+      const inten = nmrNoeIntensity(st.r, 2.5);
+      const j3 = nmrKarplusJ3(st.phi);
+      const tier = st.r < 2.7 ? "Strong" : st.r < 3.5 ? "Medium" : st.r <= 5.0 ? "Weak" : "Invisible";
+      const hint = j3 < 5.2 ? "α-Helix" : j3 > 8.2 ? "β-Sheet" : "Loop / Coil";
+
+      document.getElementById("kn-int").textContent = inten >= 0.1 ? `${inten.toFixed(2)}×` : `${(inten * 100).toFixed(1)}%`;
+      document.getElementById("kn-tier").textContent = tier;
+      document.getElementById("kn-j3").textContent = `${j3.toFixed(2)} Hz`;
+      document.getElementById("kn-sec").textContent = hint;
+
+      const bn = document.getElementById("b-noe");
+      bn.textContent = `${tier} (${st.r.toFixed(1)} Å)`;
+      bn.className = "badge " + (st.r <= 3.5 ? "ok" : st.r <= 5.0 ? "warn" : "bad");
+
+      const bk = document.getElementById("b-kar");
+      bk.textContent = `${j3.toFixed(1)} Hz`;
+      bk.className = "badge ok";
+
+      // Canvas 1: NOE r^-6 curve
+      {
+        const { ctx, w, h } = setupCanvas("c-noe");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 14, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const rMin = 2.0, rMax = 6.2, yMax = 3.8;
+        const sx = (rv) => pad.l + ((rv - rMin) / (rMax - rMin)) * pw;
+        const sy = (yv) => pad.t + ph * (1 - Math.min(yv, yMax) / yMax);
+
+        // Shaded bands
+        ctx.fillStyle = "rgba(220,38,38,0.09)"; ctx.fillRect(sx(2.0), pad.t, sx(2.7) - sx(2.0), ph);
+        ctx.fillStyle = "rgba(217,119,6,0.09)"; ctx.fillRect(sx(2.7), pad.t, sx(3.5) - sx(2.7), ph);
+        ctx.fillStyle = "rgba(37,99,235,0.08)"; ctx.fillRect(sx(3.5), pad.t, sx(5.0) - sx(3.5), ph);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 1, 2, 3]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${yv}×`, pad.l - 4, sy(yv) + 3);
+        }
+
+        // 1/r^2 reference
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const rv = rMin + (i / 120) * (rMax - rMin);
+          const yv = Math.pow(2.5 / rv, 2);
+          if (i === 0) ctx.moveTo(sx(rv), sy(yv)); else ctx.lineTo(sx(rv), sy(yv));
+        }
+        ctx.stroke(); ctx.restore();
+
+        // NOE r^-6 curve
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 150; i++) {
+          const rv = rMin + (i / 150) * (rMax - rMin);
+          const yv = nmrNoeIntensity(rv, 2.5);
+          if (i === 0) ctx.moveTo(sx(rv), sy(yv)); else ctx.lineTo(sx(rv), sy(yv));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(st.r), sy(inten), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Inter-Proton Distance r (2.0 → 6.2 Å)", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Karplus 3J(phi) curve
+      {
+        const { ctx, w, h } = setupCanvas("c-kar");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 14, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const sx = (deg) => pad.l + ((deg + 180) / 360) * pw;
+        const sy = (j) => pad.t + ph * (1 - j / 11.0);
+
+        // Alpha & beta bands
+        ctx.fillStyle = "rgba(37,99,235,0.10)"; ctx.fillRect(sx(-145), pad.t, sx(-105) - sx(-145), ph);
+        ctx.fillStyle = "rgba(22,163,74,0.10)"; ctx.fillRect(sx(-75), pad.t, sx(-45) - sx(-75), ph);
+        ctx.fillStyle = css("--blue"); ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("β", sx(-125), pad.t + 11);
+        ctx.fillStyle = css("--ok"); ctx.fillText("α", sx(-60), pad.t + 11);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const jv of [0, 4, 8, 10]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(jv)); ctx.lineTo(w - pad.r, sy(jv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${jv}`, pad.l - 4, sy(jv) + 3);
+        }
+
+        // Horizontal line at current J3 showing degenerate phi solutions!
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--warn"); ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(j3)); ctx.lineTo(w - pad.r, sy(j3)); ctx.stroke(); ctx.restore();
+
+        // Curve
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let deg = -180; deg <= 180; deg += 2) {
+          const yv = nmrKarplusJ3(deg);
+          if (deg === -180) ctx.moveTo(sx(deg), sy(yv)); else ctx.lineTo(sx(deg), sy(yv));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(st.phi), sy(j3), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Backbone Dihedral φ (−180° → +180°)", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-mw").textContent = `${st.mw.toFixed(1)} kDa`;
+      document.getElementById("v-temp").textContent = `${st.temp} K (${st.temp - 273}°C)`;
+      document.getElementById("v-seq").textContent = st.trosy ? "²H-TROSY" : "Std HSQC";
+
+      const tc = nmrTauCNs(st.mw, st.temp);
+      const lwStd = nmrLinewidthHz(st.mw, st.temp, false);
+      const lwTr = nmrLinewidthHz(st.mw, st.temp, true);
+      const activeLw = st.trosy ? lwTr : lwStd;
+      // Peak height scales inversely with linewidth (conserved integral area)
+      const relSnr = (5.5 / activeLw) * 100.0;
+
+      document.getElementById("kt-tc").textContent = `${tc.toFixed(1)} ns`;
+      document.getElementById("kt-std").textContent = `${lwStd.toFixed(1)} Hz`;
+      document.getElementById("kt-tr").textContent = `${lwTr.toFixed(1)} Hz`;
+      document.getElementById("kt-snr").textContent = `${Math.min(180, relSnr).toFixed(0)}%`;
+
+      const bp = document.getElementById("b-peak");
+      bp.textContent = `${activeLw.toFixed(1)} Hz`;
+      bp.className = "badge " + (activeLw <= 12 ? "ok" : activeLw <= 22 ? "warn" : "bad");
+
+      const bm = document.getElementById("b-mode");
+      bm.textContent = st.trosy ? "²H-TROSY" : "Std HSQC";
+      bm.className = "badge " + (st.trosy ? "ok" : "warn");
+
+      // Canvas 1: Lorentzian NMR Peak (Std vs TROSY)
+      {
+        const { ctx, w, h } = setupCanvas("c-peak");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 30, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const fSpan = 90.0; // -90 to +90 Hz around amide resonance
+        const sx = (f) => pad.l + ((f + fSpan) / (2 * fSpan)) * pw;
+        const peakH = (lw) => 5.5 / lw; // normalized to Ubiquitin height = 1.0
+        const yMax = 1.35;
+        const sy = (v) => pad.t + ph * (1 - Math.min(v, yMax) / yMax);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke();
+
+        // Noise floor band
+        ctx.fillStyle = "rgba(148,163,184,0.20)";
+        ctx.fillRect(pad.l, sy(0.18), pw, sy(0) - sy(0.18));
+
+        // Inactive dashed curve for comparison
+        const otherLw = st.trosy ? lwStd : lwTr;
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 180; i++) {
+          const f = -fSpan + (i / 180) * (2 * fSpan);
+          const g = otherLw / 2.0;
+          const v = peakH(otherLw) * (g * g) / (f * f + g * g);
+          if (i === 0) ctx.moveTo(sx(f), sy(v)); else ctx.lineTo(sx(f), sy(v));
+        }
+        ctx.stroke(); ctx.restore();
+
+        // Active Lorentzian peak
+        ctx.strokeStyle = st.trosy ? css("--ok") : (activeLw > 22 ? css("--bad") : css("--accent"));
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i <= 180; i++) {
+          const f = -fSpan + (i / 180) * (2 * fSpan);
+          const g = activeLw / 2.0;
+          const v = peakH(activeLw) * (g * g) / (f * f + g * g);
+          if (i === 0) ctx.moveTo(sx(f), sy(v)); else ctx.lineTo(sx(f), sy(v));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Frequency Offset Δν (−90 → +90 Hz)  [equal peak area]", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Linewidth vs MW
+      {
+        const { ctx, w, h } = setupCanvas("c-mw");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const mMax = 120.0, yMax = 58.0;
+        const sx = (m) => pad.l + (m / mMax) * pw;
+        const sy = (y) => pad.t + ph * (1 - Math.min(y, yMax) / yMax);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 20, 40]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${yv}`, pad.l - 4, sy(yv) + 3);
+        }
+        // 22 Hz overlap ceiling
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--warn"); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(22)); ctx.lineTo(w - pad.r, sy(22)); ctx.stroke(); ctx.restore();
+
+        // Standard HSQC curve
+        ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        for (let m = 5; m <= mMax; m += 2) {
+          const y = nmrLinewidthHz(m, st.temp, false);
+          if (m === 5) ctx.moveTo(sx(m), sy(y)); else ctx.lineTo(sx(m), sy(y));
+        }
+        ctx.stroke(); ctx.restore();
+
+        // TROSY curve
+        ctx.strokeStyle = css("--ok"); ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let m = 5; m <= mMax; m += 2) {
+          const y = nmrLinewidthHz(m, st.temp, true);
+          if (m === 5) ctx.moveTo(sx(m), sy(y)); else ctx.lineTo(sx(m), sy(y));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = st.trosy ? css("--ok") : css("--bad");
+        ctx.beginPath(); ctx.arc(sx(st.mw), sy(activeLw), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Molecular Weight (5 → 120 kDa)", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    function renderAll() {
+      if (!panels[0].hidden) renderTab1();
+      if (!panels[1].hidden) renderTab2();
+    }
+
+    // ---------- Wire Controls ----------
+    function setNoePreset(id, rVal, phiVal) {
+      ["n-alpha", "n-beta", "n-long", "n-far"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.r = rVal; st.phi = phiVal;
+      document.getElementById("s-r").value = rVal;
+      document.getElementById("s-phi").value = phiVal;
+      renderAll();
+    }
+    document.getElementById("n-alpha").onclick = () => setNoePreset("n-alpha", 2.80, -60);
+    document.getElementById("n-beta").onclick = () => setNoePreset("n-beta", 2.20, -120);
+    document.getElementById("n-long").onclick = () => setNoePreset("n-long", 4.60, -130);
+    document.getElementById("n-far").onclick = () => setNoePreset("n-far", 5.80, 60);
+    document.getElementById("s-r").oninput = (e) => { st.r = +e.target.value; renderAll(); };
+    document.getElementById("s-phi").oninput = (e) => { st.phi = +e.target.value; renderAll(); };
+
+    function setSeq(isTrosy, doRender = true) {
+      st.trosy = isTrosy;
+      document.getElementById("m-std").classList.toggle("active", !isTrosy);
+      document.getElementById("m-trosy").classList.toggle("active", isTrosy);
+      if (doRender) renderAll();
+    }
+    function setT2Preset(id, mwVal, tempVal, isTrosy) {
+      ["t-ubq", "t-mpro", "t-ms-std", "t-ms-tr"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.mw = mwVal; st.temp = tempVal; setSeq(isTrosy, false);
+      document.getElementById("s-mw").value = mwVal;
+      document.getElementById("s-temp").value = tempVal;
+      renderAll();
+    }
+    document.getElementById("t-ubq").onclick = () => setT2Preset("t-ubq", 8.6, 298, false);
+    document.getElementById("t-mpro").onclick = () => setT2Preset("t-mpro", 34.0, 298, false);
+    document.getElementById("t-ms-std").onclick = () => setT2Preset("t-ms-std", 82.0, 298, false);
+    document.getElementById("t-ms-tr").onclick = () => setT2Preset("t-ms-tr", 82.0, 298, true);
+    document.getElementById("m-std").onclick = () => setSeq(false);
+    document.getElementById("m-trosy").onclick = () => setSeq(true);
+    document.getElementById("s-mw").oninput = (e) => { st.mw = +e.target.value; renderAll(); };
+    document.getElementById("s-temp").oninput = (e) => { st.temp = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+

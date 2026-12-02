@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X-Ray Bragg Diffraction, Wilson Decay &amp; Fourier Phase Problem Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --panel: #f8fafc;
+      --panel-2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --purple: #7c3aed;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --canvas-bg: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --panel-2: #273549;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.16);
+        --purple: #a78bfa;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --canvas-bg: #0b1220;
+      }
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273549;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --purple: #a78bfa;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --canvas-bg: #0b1220;
+    }
+    :root.light-theme { color-scheme: light; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 10px 12px;
+      line-height: 1.35;
+      accent-color: var(--accent);
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 9px;
+    }
+    .tab-btn {
+      position: relative;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px 8px;
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] { color: var(--accent); }
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+
+    .panel-wrap[hidden] { display: none; }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .preset-label { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip.active, .chip:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .kpi .k-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi .k-val { font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+
+    .canvas-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .card-title { font-size: 11.2px; font-weight: 700; }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      font-family: ui-monospace, monospace;
+    }
+    .badge.ok { background: rgba(22, 163, 74, 0.16); color: var(--ok); }
+    .badge.warn { background: rgba(217, 119, 6, 0.16); color: var(--warn); }
+    .badge.bad { background: rgba(220, 38, 38, 0.16); color: var(--bad); }
+
+    canvas {
+      width: 100%;
+      height: 196px;
+      display: block;
+      background: var(--canvas-bg);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .ctrl label span.val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        height: 6px;
+        border-radius: 4px;
+        background: var(--border);
+      }
+    }
+    .sub-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="tabs-bar" role="tablist" aria-label="X-Ray Diffraction and Phase Problem Explorer">
+    <button type="button" role="tab" id="tab-bragg" class="tab-btn" aria-selected="true">1. Bragg's Law &amp; Wilson Decay</button>
+    <button type="button" role="tab" id="tab-phase" class="tab-btn" aria-selected="false">2. Fourier Phase Problem &amp; R_free</button>
+  </div>
+
+  <!-- TAB 1: BRAGG + WILSON -->
+  <div id="panel-bragg" class="panel-wrap" role="tabpanel" aria-labelledby="tab-bragg">
+    <div class="preset-row">
+      <span class="preset-label">Presets:</span>
+      <button type="button" class="chip active" id="p-6lu7">6LU7 Mpro (Se-Edge, B=38)</button>
+      <button type="button" class="chip" id="p-lyso">Atomic Lysozyme (B=15)</button>
+      <button type="button" class="chip" id="p-mob">Mobile Crystal (B=75)</button>
+      <button type="button" class="chip" id="p-cu">Home Cu-Kα (1.54 Å)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Scattering 2θ</div><div class="k-val" id="k-2th">—</div></div>
+      <div class="kpi"><div class="k-lbl">Shell s = 1/(2d)</div><div class="k-val" id="k-s">—</div></div>
+      <div class="kpi"><div class="k-lbl">Rel. Intensity</div><div class="k-val" id="k-int">—</div></div>
+      <div class="kpi"><div class="k-lbl">Effective d_min (2%)</div><div class="k-val" id="k-dmin">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Bragg Geometry &amp; Resolution Rings</span>
+          <span class="badge ok" id="b-bragg">2d sinθ = λ</span>
+        </div>
+        <canvas id="c-bragg"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Wilson Intensity Decay vs. 1/d²</span>
+          <span class="badge ok" id="b-wilson">d_min</span>
+        </div>
+        <canvas id="c-wilson"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="s-lam">Wavelength λ <span class="val" id="v-lam">0.979 Å</span></label>
+        <input id="s-lam" type="range" min="0.70" max="1.60" step="0.001" value="0.979" />
+      </div>
+      <div class="ctrl">
+        <label for="s-d">Lattice Plane d <span class="val" id="v-d">2.16 Å</span></label>
+        <input id="s-d" type="range" min="1.20" max="5.00" step="0.02" value="2.16" />
+      </div>
+      <div class="ctrl">
+        <label for="s-bw">Wilson B-Factor <span class="val" id="v-bw">38 Å²</span></label>
+        <input id="s-bw" type="range" min="10" max="100" step="1" value="38" />
+      </div>
+    </div>
+    <div class="sub-note">Higher scattering angles (outer detector rings) encode finer real-space resolution d, but Wilson disorder exp(−B / 2d²) kills high-angle Bragg spots exponentially faster.</div>
+  </div>
+
+  <!-- TAB 2: PHASE PROBLEM -->
+  <div id="panel-phase" class="panel-wrap" role="tabpanel" aria-labelledby="tab-phase" hidden>
+    <div class="preset-row">
+      <span class="preset-label">Presets:</span>
+      <button type="button" class="chip active" id="ph-exact">Solved Phases (0°)</button>
+      <button type="button" class="chip" id="ph-amp">Exact Phases + 60% |F| Noise</button>
+      <button type="button" class="chip" id="ph-mr">Rough MR Phases (45°)</button>
+      <button type="button" class="chip" id="ph-rand">Lost Phases (90° Scramble!)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Theory Map CC</div><div class="k-val" id="kp-tcc">—</div></div>
+      <div class="kpi"><div class="k-lbl">1D Map CC</div><div class="k-val" id="kp-cc">—</div></div>
+      <div class="kpi"><div class="k-lbl">R_work</div><div class="k-val" id="kp-rw">—</div></div>
+      <div class="kpi"><div class="k-lbl">R_free (5% Held)</div><div class="k-val" id="kp-rf">—</div></div>
+    </div>
+
+    <div class="canvas-row">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">1D Electron Density ρ(x): True vs. Reconstructed</span>
+          <span class="badge ok" id="b-map">Map CC</span>
+        </div>
+        <canvas id="c-rho"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Analytical Phase vs. Amplitude Dominance</span>
+          <span class="badge ok" id="b-rf">R_free − R_work</span>
+        </div>
+        <canvas id="c-pcc"></canvas>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label for="s-phi">RMS Phase Error σ_φ <span class="val" id="v-phi">0°</span></label>
+        <input id="s-phi" type="range" min="0" max="120" step="1" value="0" />
+      </div>
+      <div class="ctrl">
+        <label for="s-amp">Amplitude Noise σ_A <span class="val" id="v-amp">0%</span></label>
+        <input id="s-amp" type="range" min="0" max="80" step="2" value="0" />
+      </div>
+      <div class="ctrl">
+        <label for="s-over">Model Overfit Bias <span class="val" id="v-over">10%</span></label>
+        <input id="s-over" type="range" min="0" max="100" step="2" value="10" />
+      </div>
+    </div>
+    <div class="sub-note">Compare Exact Phases + 60% amplitude noise (atomic peaks remain sharply localized) vs. 90° phase error with exact |F(h)| (density collapses into noise). Pushing Overfit Bias drops R_work while R_free diverges!</div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function braggTwoThetaDeg(dAng, lamAng) {
+      const ratio = lamAng / (2.0 * dAng);
+      if (ratio >= 1.0 || ratio <= 0.0) return NaN;
+      return 2.0 * Math.asin(ratio) * (180.0 / Math.PI);
+    }
+
+    function wilsonRelIntensity(dAng, bWilson) {
+      return Math.exp(-bWilson / (2.0 * dAng * dAng));
+    }
+
+    function wilsonDMin(bWilson, noiseFloor = 0.02) {
+      return Math.sqrt(bWilson / (-2.0 * Math.log(noiseFloor)));
+    }
+
+    function phaseAmpMapCC(sigmaPhiDeg, sigmaAmp) {
+      const sigRad = sigmaPhiDeg * (Math.PI / 180.0);
+      return Math.exp(-0.5 * sigRad * sigRad) / Math.sqrt(1.0 + sigmaAmp * sigmaAmp);
+    }
+
+    function fourier1DSynth(nGrid, amps, phasesRad) {
+      const out = new Array(nGrid);
+      for (let i = 0; i < nGrid; i++) {
+        const x = i / nGrid;
+        let val = 0.0;
+        for (let k = 0; k < amps.length; k++) {
+          val += amps[k] * Math.cos(2.0 * Math.PI * (k + 1) * x - phasesRad[k]);
+        }
+        out[i] = val;
+      }
+      return out;
+    }
+
+    function pearsonCC(a, b) {
+      const n = a.length;
+      let ma = 0.0, mb = 0.0;
+      for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+      ma /= n; mb /= n;
+      let num = 0.0, da = 0.0, db = 0.0;
+      for (let i = 0; i < n; i++) {
+        const xa = a[i] - ma, xb = b[i] - mb;
+        num += xa * xb; da += xa * xa; db += xb * xb;
+      }
+      if (da === 0.0 || db === 0.0) return 0.0;
+      return num / Math.sqrt(da * db);
+    }
+
+    function rFactor(fObs, fCalc) {
+      let denom = 0.0, num = 0.0;
+      for (let i = 0; i < fObs.length; i++) {
+        denom += Math.abs(fObs[i]);
+        num += Math.abs(fObs[i] - fCalc[i]);
+      }
+      return denom === 0.0 ? 0.0 : num / denom;
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme") applyTheme(e.data.theme);
+    });
+    const urlTheme = new URLSearchParams(location.search).get("theme");
+    if (urlTheme === "dark" || urlTheme === "light") applyTheme(urlTheme);
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(220, rect.width || 300);
+      const h = Math.max(150, rect.height || 196);
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = [document.getElementById("tab-bragg"), document.getElementById("tab-phase")];
+    const panels = [document.getElementById("panel-bragg"), document.getElementById("panel-phase")];
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
+        t.tabIndex = i === idx ? 0 : -1;
+        panels[i].hidden = i !== idx;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { const n = (i + 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+        if (e.key === "ArrowLeft") { const n = (i + tabs.length - 1) % tabs.length; activateTab(n); tabs[n].focus(); }
+      });
+    });
+
+    // ---------- 3-atom 1D unit cell true structure factors (H = 1..14) ----------
+    const ATOMS = [
+      { x: 0.22, z: 1.0, sig: 0.032 },
+      { x: 0.51, z: 1.25, sig: 0.030 },
+      { x: 0.77, z: 0.85, sig: 0.035 },
+    ];
+    const TRUE_AMPS = [], TRUE_PHASES = [];
+    for (let h = 1; h <= 14; h++) {
+      let re = 0.0, im = 0.0;
+      for (const a of ATOMS) {
+        const f = a.z * Math.exp(-2.0 * Math.PI * Math.PI * h * h * a.sig * a.sig);
+        re += f * Math.cos(2.0 * Math.PI * h * a.x);
+        im += f * Math.sin(2.0 * Math.PI * h * a.x);
+      }
+      TRUE_AMPS.push(Math.hypot(re, im));
+      TRUE_PHASES.push(Math.atan2(im, re));
+    }
+    // Deterministic unit-variance zero-mean perturbation vectors for reproducible comparison
+    const PHI_Z = [0.92, -1.18, 0.54, -0.77, 1.34, -0.38, 1.08, -1.26, 0.65, -0.89, 1.15, -0.45, 0.84, -1.04];
+    const AMP_Z = [-0.84, 1.12, -0.62, 0.95, -1.21, 0.48, -0.96, 1.08, -0.55, 1.24, -0.78, 0.68, -1.05, 0.88];
+    const N_GRID = 180;
+    const RHO_TRUE = fourier1DSynth(N_GRID, TRUE_AMPS, TRUE_PHASES);
+
+    const st = { lam: 0.979, d: 2.16, bw: 38, phiDeg: 0, ampPct: 0, overPct: 10 };
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      document.getElementById("v-lam").textContent = `${st.lam.toFixed(3)} Å`;
+      document.getElementById("v-d").textContent = `${st.d.toFixed(2)} Å`;
+      document.getElementById("v-bw").textContent = `${st.bw} Å²`;
+
+      const twoTh = braggTwoThetaDeg(st.d, st.lam);
+      const sVal = 1.0 / (2.0 * st.d);
+      const relI = wilsonRelIntensity(st.d, st.bw);
+      const dMin = wilsonDMin(st.bw, 0.02);
+
+      document.getElementById("k-2th").textContent = Number.isNaN(twoTh) ? "Forbidden" : `${twoTh.toFixed(1)}°`;
+      document.getElementById("k-s").textContent = `${sVal.toFixed(3)} Å⁻¹`;
+      document.getElementById("k-int").textContent = `${(relI * 100).toFixed(1)}%`;
+      document.getElementById("k-dmin").textContent = `${dMin.toFixed(2)} Å`;
+
+      const bb = document.getElementById("b-bragg");
+      bb.textContent = Number.isNaN(twoTh) ? "λ > 2d" : `2θ = ${twoTh.toFixed(1)}°`;
+      bb.className = "badge " + (Number.isNaN(twoTh) ? "bad" : "ok");
+
+      const bw = document.getElementById("b-wilson");
+      bw.textContent = `d_min = ${dMin.toFixed(2)} Å`;
+      bw.className = "badge " + (dMin <= 2.3 ? "ok" : dMin <= 3.0 ? "warn" : "bad");
+
+      // Canvas 1: Detector Bragg rings + ray diagram
+      {
+        const { ctx, w, h } = setupCanvas("c-bragg");
+        ctx.clearRect(0, 0, w, h);
+        const cx = w * 0.50, cy = h * 0.52;
+        const maxR = Math.min(w, h) * 0.42;
+
+        // Concentric resolution shells (5A, 3A, 2A, 1.5A)
+        const shells = [
+          { d: 4.0, col: css("--muted") },
+          { d: 2.5, col: css("--muted") },
+          { d: 1.8, col: css("--muted") },
+          { d: 1.3, col: css("--muted") },
+        ];
+        for (const sh of shells) {
+          const r = maxR * (1.25 / sh.d);
+          if (r <= maxR) {
+            ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+            ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "left";
+            ctx.fillText(`${sh.d.toFixed(1)}Å`, cx + r * 0.72 + 2, cy - r * 0.72);
+          }
+        }
+        // Synthetic Bragg spots weighted by Wilson decay
+        for (let gx = -7; gx <= 7; gx++) {
+          for (let gy = -7; gy <= 7; gy++) {
+            if (gx === 0 && gy === 0) continue;
+            const px = cx + gx * (maxR / 7.2);
+            const py = cy + gy * (maxR / 7.2);
+            const rad = Math.hypot(px - cx, py - cy);
+            if (rad > maxR) continue;
+            const dSpot = 1.25 / (rad / maxR);
+            const inten = wilsonRelIntensity(dSpot, st.bw);
+            if (inten < 0.015) continue;
+            const spotR = 1.1 + 2.5 * Math.pow(inten, 0.45);
+            ctx.fillStyle = `rgba(37, 99, 235, ${Math.min(0.95, 0.15 + inten * 0.9)})`;
+            ctx.beginPath(); ctx.arc(px, py, spotR, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        // Selected resolution ring
+        const selR = Math.min(maxR, maxR * (1.25 / st.d));
+        ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(cx, cy, selR, 0, Math.PI * 2); ctx.stroke();
+        // Beamstop
+        ctx.fillStyle = css("--text");
+        ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--bad"); ctx.font = "bold 9.5px ui-monospace"; ctx.textAlign = "left";
+        ctx.fillText(`d=${st.d.toFixed(2)}Å`, 8, 15);
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "right";
+        ctx.fillText("Outer ring = fine detail", w - 8, h - 7);
+      }
+
+      // Canvas 2: Wilson Intensity Decay vs 1/d^2
+      {
+        const { ctx, w, h } = setupCanvas("c-wilson");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 38, r: 12, t: 16, b: 28 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const xMax = 0.60;
+        const sx = (v) => pad.l + (v / xMax) * pw;
+        const sy = (v) => pad.t + ph * (1 - v);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(`${Math.round(yv * 100)}%`, pad.l - 4, sy(yv) + 3);
+        }
+        // Noise floor band
+        ctx.fillStyle = "rgba(148,163,184,0.22)";
+        ctx.fillRect(pad.l, sy(0.02), pw, sy(0) - sy(0.02));
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--muted");
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0.02)); ctx.lineTo(w - pad.r, sy(0.02)); ctx.stroke(); ctx.restore();
+
+        // Curve
+        ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const x = (i / 120) * xMax;
+          const y = Math.exp(-0.5 * st.bw * x);
+          if (i === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+        }
+        ctx.stroke();
+
+        // Current d marker
+        const curX = Math.min(xMax, 1.0 / (st.d * st.d));
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(curX), sy(relI), 5, 0, Math.PI * 2); ctx.fill();
+
+        // d_min cutoff marker
+        const cutX = 1.0 / (dMin * dMin);
+        if (cutX <= xMax) {
+          ctx.fillStyle = css("--ok");
+          ctx.beginPath(); ctx.arc(sx(cutX), sy(0.02), 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("1 / d² (Å⁻²)  [fine resolution →]", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-phi").textContent = `${st.phiDeg}°`;
+      document.getElementById("v-amp").textContent = `${st.ampPct}%`;
+      document.getElementById("v-over").textContent = `${st.overPct}%`;
+
+      const sigA = st.ampPct / 100.0;
+      const sigRad = st.phiDeg * (Math.PI / 180.0);
+      const tcc = phaseAmpMapCC(st.phiDeg, sigA);
+
+      const recAmps = TRUE_AMPS.map((a, i) => Math.max(0.02, a * (1.0 + sigA * AMP_Z[i])));
+      const recPhases = TRUE_PHASES.map((p, i) => p + sigRad * PHI_Z[i]);
+      const rhoRec = fourier1DSynth(N_GRID, recAmps, recPhases);
+      const cc1d = pearsonCC(RHO_TRUE, rhoRec);
+
+      // Model R_work vs R_free demonstration
+      const baseR = Math.min(0.58, 0.14 + 0.36 * (1.0 - tcc));
+      const over = st.overPct / 100.0;
+      const rWork = Math.max(0.07, baseR * (1.0 - 0.50 * over));
+      const rFree = Math.min(0.62, baseR + 0.12 * over + 0.02);
+      const gap = rFree - rWork;
+
+      document.getElementById("kp-tcc").textContent = tcc.toFixed(2);
+      document.getElementById("kp-cc").textContent = cc1d.toFixed(2);
+      document.getElementById("kp-rw").textContent = rWork.toFixed(3);
+      document.getElementById("kp-rf").textContent = rFree.toFixed(3);
+
+      const bm = document.getElementById("b-map");
+      bm.textContent = `CC = ${cc1d.toFixed(2)}`;
+      bm.className = "badge " + (cc1d >= 0.70 ? "ok" : cc1d >= 0.45 ? "warn" : "bad");
+
+      const br = document.getElementById("b-rf");
+      br.textContent = `ΔR = ${gap.toFixed(3)}`;
+      br.className = "badge " + (gap <= 0.05 ? "ok" : gap <= 0.10 ? "warn" : "bad");
+
+      // Canvas 1: 1D Electron density true vs reconstructed
+      {
+        const { ctx, w, h } = setupCanvas("c-rho");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const maxV = Math.max(...RHO_TRUE, ...rhoRec, 1.0) * 1.12;
+        const minV = Math.min(...RHO_TRUE, ...rhoRec, -0.4) * 1.08;
+        const sx = (i) => pad.l + (i / (N_GRID - 1)) * pw;
+        const sy = (v) => pad.t + ph * (1 - (v - minV) / (maxV - minV));
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(w - pad.r, sy(0)); ctx.stroke();
+
+        // True dashed
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        RHO_TRUE.forEach((v, i) => { if (i === 0) ctx.moveTo(sx(i), sy(v)); else ctx.lineTo(sx(i), sy(v)); });
+        ctx.stroke(); ctx.restore();
+
+        // Reconstructed solid
+        ctx.strokeStyle = cc1d >= 0.55 ? css("--accent") : css("--bad");
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        rhoRec.forEach((v, i) => { if (i === 0) ctx.moveTo(sx(i), sy(v)); else ctx.lineTo(sx(i), sy(v)); });
+        ctx.stroke();
+
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Unit-Cell Coordinate x (3 True Atomic Peaks)", pad.l + pw / 2, h - 6);
+      }
+
+      // Canvas 2: Analytical CC vs Phase Error curve
+      {
+        const { ctx, w, h } = setupCanvas("c-pcc");
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 34, r: 10, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        const sx = (deg) => pad.l + (deg / 120.0) * pw;
+        const sy = (v) => pad.t + ph * (1 - v);
+
+        ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+        for (const yv of [0, 0.5, 1.0]) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+          ctx.fillStyle = css("--muted"); ctx.font = "9px ui-monospace"; ctx.textAlign = "right";
+          ctx.fillText(yv.toFixed(1), pad.l - 4, sy(yv) + 3);
+        }
+        // Reference exact amplitude curve
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let d = 0; d <= 120; d += 2) {
+          const y = phaseAmpMapCC(d, 0.0);
+          if (d === 0) ctx.moveTo(sx(d), sy(y)); else ctx.lineTo(sx(d), sy(y));
+        }
+        ctx.stroke(); ctx.restore();
+
+        // Current sigma_A curve
+        ctx.strokeStyle = css("--purple"); ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let d = 0; d <= 120; d += 2) {
+          const y = phaseAmpMapCC(d, sigA);
+          if (d === 0) ctx.moveTo(sx(d), sy(y)); else ctx.lineTo(sx(d), sy(y));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = css("--bad");
+        ctx.beginPath(); ctx.arc(sx(st.phiDeg), sy(tcc), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("RMS Phase Error σ_φ (0° → 120°)", pad.l + pw / 2, h - 6);
+      }
+    }
+
+    function renderAll() {
+      if (!panels[0].hidden) renderTab1();
+      if (!panels[1].hidden) renderTab2();
+    }
+
+    // ---------- Wire Controls ----------
+    function setBraggPreset(id, lam, d, bw) {
+      ["p-6lu7", "p-lyso", "p-mob", "p-cu"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.lam = lam; st.d = d; st.bw = bw;
+      document.getElementById("s-lam").value = lam;
+      document.getElementById("s-d").value = d;
+      document.getElementById("s-bw").value = bw;
+      renderAll();
+    }
+    document.getElementById("p-6lu7").onclick = () => setBraggPreset("p-6lu7", 0.979, 2.16, 38);
+    document.getElementById("p-lyso").onclick = () => setBraggPreset("p-lyso", 0.979, 1.50, 15);
+    document.getElementById("p-mob").onclick = () => setBraggPreset("p-mob", 0.979, 3.10, 75);
+    document.getElementById("p-cu").onclick = () => setBraggPreset("p-cu", 1.542, 2.16, 38);
+    document.getElementById("s-lam").oninput = (e) => { st.lam = +e.target.value; renderAll(); };
+    document.getElementById("s-d").oninput = (e) => { st.d = +e.target.value; renderAll(); };
+    document.getElementById("s-bw").oninput = (e) => { st.bw = +e.target.value; renderAll(); };
+
+    function setPhasePreset(id, phi, amp, ov) {
+      ["ph-exact", "ph-amp", "ph-mr", "ph-rand"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.phiDeg = phi; st.ampPct = amp; st.overPct = ov;
+      document.getElementById("s-phi").value = phi;
+      document.getElementById("s-amp").value = amp;
+      document.getElementById("s-over").value = ov;
+      renderAll();
+    }
+    document.getElementById("ph-exact").onclick = () => setPhasePreset("ph-exact", 0, 0, 10);
+    document.getElementById("ph-amp").onclick = () => setPhasePreset("ph-amp", 0, 60, 10);
+    document.getElementById("ph-mr").onclick = () => setPhasePreset("ph-mr", 45, 10, 20);
+    document.getElementById("ph-rand").onclick = () => setPhasePreset("ph-rand", 90, 0, 10);
+    document.getElementById("s-phi").oninput = (e) => { st.phiDeg = +e.target.value; renderAll(); };
+    document.getElementById("s-amp").oninput = (e) => { st.ampPct = +e.target.value; renderAll(); };
+    document.getElementById("s-over").oninput = (e) => { st.overPct = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
+

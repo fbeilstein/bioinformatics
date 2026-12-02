@@ -46,7 +46,7 @@ Lecture 1 ended with raw unassembled `FASTQ` reads. How do experimental instrume
 [[0,1]]{ .orange }
 ### Pillar 2 — Transcripts, Proteomics & Geochronology
 - Experimental **full-length cDNA** (`NM_` vs. `XM_` & variable UTRs) and **Edman / LC-MS/MS Orbitrap proteomics** (`Swiss-Prot` vs. `TrEMBL`).
-- **Radiometric $\text{U–Pb}$ / $^{40}\text{Ar}/^{39}\text{Ar}$ dating** calibrating the vertebrate fossil `MYA` axis & outgroup rooting.
+- **Radiometric $\ce{U-Pb}$ / $\ce{^{40}Ar}/\ce{^{39}Ar}$ dating** calibrating the vertebrate fossil `MYA` axis & outgroup rooting.
 :::
 
 ---
@@ -383,10 +383,10 @@ Practice 2's Molecular Clock plots protein distance ($y$-axis) against vertebrat
 [[0,1]]
 ### Mass Spectrometry of Radioactive Isotopes
 - Fossils sit inside sedimentary rock, which cannot be dated directly — instead, geochronologists date **volcanic ash beds (tuffs)** sandwiched immediately above and below the fossil layer!
-- When molten magma cools into **zircon ($\text{ZrSiO}_4$) crystals**, zircon locks in radioactive Uranium ($^{238}\text{U}$) while chemically rejecting initial Lead ($^{206}\text{Pb} = 0$).
+- When molten magma cools into **zircon ($\ce{ZrSiO4}$) crystals**, zircon locks in radioactive Uranium ($\ce{^{238}U}$) while chemically rejecting initial Lead ($\ce{^{206}Pb} = 0$).
 - Over time $t$, parent atoms $P$ decay exponentially into daughter atoms $D$ at known nuclear constant $\lambda = \ln 2 / t_{1/2}$:
   $$\frac{D}{P} = e^{\lambda t} - 1 \quad \Longleftrightarrow \quad t = \frac{1}{\lambda}\ln\left(1 + \frac{D}{P}\right)$$
-- **TIMS / ICP-MS isotope mass spectrometers** measure $D/P$ to `< 0.1%` precision — pinning `U–Pb` (`t_{1/2} = 4.47 Gyr`) and `K–Ar / Ar–Ar` (`1.25 Gyr`) strata across `1–4,500 MYA`!
+- **TIMS / ICP-MS isotope mass spectrometers** measure $D/P$ to `< 0.1%` precision — pinning $\ce{U-Pb}$ ($t_{1/2} = 4.47\text{ Gyr}$) and $\ce{K-Ar}$ / $\ce{Ar-Ar}$ (`1.25 Gyr`) strata across `1–4,500 MYA`!
 :::
 
 ---
@@ -431,7 +431,7 @@ Radiometric clocks date the **rock layer** with `< 0.5%` precision — yet biolo
    - Start on **HBA1 WT (`MFLSFPTTK`)** and click peaks across the spectrum (or drag **Cleavage Site `k`**) to see exact complementary `b_k` + `y_(n−k)` pairs verify the amino-acid sequence.
    - Switch to **HBA1 Ortholog `F5→V` (`MFLSVPTTK`)**: watch the precursor drop by **`−48.00 Da`** while `b_1..b_4` stay fixed and `b_5..b_8` all shift together — physically pinpointing the exact substituted residue!
 2. **Tab 2 — Radiometric Dating & Attenuation Bias**:
-   - Set **$^{238}\text{U}\to^{206}\text{Pb}$** to `D/P = 6.0%` (`~375 MYA`, *Tiktaalik* Devonian stratum), then toggle to **$^{40}\text{K}\to^{40}\text{Ar}$** to see how a shorter half-life yields a much younger age at the same `D/P`.
+   - Set **$\ce{^{238}U -> ^{206}Pb}$** to `D/P = 6.0%` (`~375 MYA`, *Tiktaalik* Devonian stratum), then toggle to **$\ce{^{40}K -> ^{40}Ar}$** to see how a shorter half-life yields a much younger age at the same `D/P`.
    - Ramp **Fossil Age Uncertainty $\sigma_t$** from `0%` to `30%`: watch the red OLS line flatten relative to the dashed green true slope (**attenuation bias**)!
 
 <button class="demo-btn" style="margin-top: 8px; font-size: 1.05rem; padding: 9px 16px;" onclick="showDemo('lecture_02_evolutionary_divergence/demo/proteomics_and_fossil_clock_lab.html')">⛶ Full-Screen Lab</button>
@@ -499,7 +499,7 @@ Every algorithmic choice in Part 3 and every API/parameter in Part 4 traces 1-to
 ### Orthology & Fossils
 #### Calibrating Evolution
 - Strictly separate **orthologs** (speciation) from **paralogs** (`HBA1` vs. `HBB` duplication)
-- **$\text{U–Pb}$ / $^{40}\text{Ar}/^{39}\text{Ar}$** volcanic strata date fossils as **hard minimum ages** (`MYA`)
+- **$\ce{U-Pb}$ / $\ce{^{40}Ar}/\ce{^{39}Ar}$** volcanic strata date fossils as **hard minimum ages** (`MYA`)
 - Jawless **sea lamprey** (*Petromyzon*) anchors Practice 2's outgroup root
 :::
 
