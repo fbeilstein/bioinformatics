@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Rare-Cell Atlas Sampling &amp; Splicing RNA Velocity Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 9px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 130px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); white-space: nowrap; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%), var(--border) 100%);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.4px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.2px; margin-bottom: 6px; gap: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent); white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    canvas { width: 100%; height: 264px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .kpi { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; }
+    .kpi-lbl { font-size: 10.4px; color: var(--muted); }
+    .kpi-val { font-size: 12.8px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Whole-tissue atlas and velocity labs">
+    <button type="button" role="tab" id="tab-atlas" aria-selected="true">1. Rare-Cell Atlas Sampling &amp; Split-Pool Collisions</button>
+    <button type="button" role="tab" id="tab-vel" aria-selected="false">2. Spliced–Unspliced RNA Velocity Phase Portrait</button>
+  </div>
+
+  <!-- TAB 1: Atlas Sampling + Split-Pool -->
+  <div role="tabpanel" id="panel-atlas" aria-labelledby="tab-atlas">
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Rare cell presets">
+        <button type="button" class="btn active" id="a-pbmc">PBMC3k DCs (0.6%, 2.6k)</button>
+        <button type="button" class="btn" id="a-clone">Tumor Clone (0.2%, 20k)</button>
+        <button type="button" class="btn" id="a-hsc">Bone Marrow HSC (0.05%)</button>
+        <button type="button" class="btn" id="a-1m">Organ Atlas (200k)</button>
+      </div>
+      <div class="btn-group" aria-label="Split-pool rounds">
+        <button type="button" class="btn" id="r-2">R=2 (9.2k)</button>
+        <button type="button" class="btn active" id="r-3">R=3 (885k)</button>
+        <button type="button" class="btn" id="r-4">R=4 (84.9M)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Rare Subtype Freq (p)</span><span class="ctrl-val" id="v-p">0.60%</span></span>
+        <input type="range" id="s-p" min="0.02" max="3.00" step="0.02" value="0.60"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Min Target Cells (m)</span><span class="ctrl-val" id="v-m">15</span></span>
+        <input type="range" id="s-m" min="5" max="50" step="5" value="15"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Profiled Cells (N)</span><span class="ctrl-val" id="v-n">2,608</span></span>
+        <input type="range" id="s-n" min="3.0" max="5.7" step="0.04" value="3.4163"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Rare-Cell Capture Probability P(X ≥ m) vs. Atlas Size N</span>
+          <span class="badge warn" id="cap-badge">P(hit) = —</span>
+        </div>
+        <canvas id="c-rare"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Combinatorial Split-Pool Collision Rate (96ᴿ Barcodes)</span>
+          <span class="badge ok" id="col-badge">Coll: —</span>
+        </div>
+        <canvas id="c-coll"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Capture Prob P(X ≥ m)</div><div class="kpi-val" id="ak-prob">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">N Required for 95% Conf.</div><div class="kpi-val" id="ak-n95">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Expected Rare Cells</div><div class="kpi-val" id="ak-exp">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Split-Pool Collision %</div><div class="kpi-val" id="ak-col">—</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: RNA Velocity ODE -->
+  <div role="tabpanel" id="panel-vel" aria-labelledby="tab-vel" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" aria-label="Splicing kinetic presets">
+        <button type="button" class="btn active" id="k-std">Standard Burst (β=0.9, γ=0.5)</button>
+        <button type="button" class="btn" id="k-fast">Fast Splicing (β=1.8, γ=0.4)</button>
+        <button type="button" class="btn" id="k-stab">Long-Lived mRNA (γ=0.25)</button>
+      </div>
+    </div>
+    <div class="ctrl-bar">
+      <label class="ctrl"><span class="ctrl-top"><span>Transcription Rate (α_on)</span><span class="ctrl-val" id="v-ao">2.0</span></span>
+        <input type="range" id="s-ao" min="0.5" max="4.0" step="0.1" value="2.0"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Splicing Rate (β)</span><span class="ctrl-val" id="v-be">0.9</span></span>
+        <input type="range" id="s-be" min="0.2" max="2.0" step="0.1" value="0.9"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Degradation Rate (γ)</span><span class="ctrl-val" id="v-ga">0.5</span></span>
+        <input type="range" id="s-ga" min="0.2" max="1.5" step="0.05" value="0.5"></label>
+      <label class="ctrl"><span class="ctrl-top"><span>Switch-Off Time (t_off)</span><span class="ctrl-val" id="v-to">4.0</span></span>
+        <input type="range" id="s-to" min="1.0" max="6.0" step="0.2" value="4.0"></label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Phase Portrait: Unspliced u(t) vs. Spliced s(t)</span>
+          <span class="badge ok" id="vel-badge">Slope γ/β = 0.56</span>
+        </div>
+        <canvas id="c-phase"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Physical Time Courses: Intronic u(t) Leads Exonic s(t)</span>
+          <span class="badge" id="lag-badge">Peak s(t) = —</span>
+        </div>
+        <canvas id="c-time"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Steady-State Slope γ/β</div><div class="kpi-val" id="vk-slope">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Peak Unspliced u(t_off)</div><div class="kpi-val" id="vk-umax">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Peak Spliced s_max</div><div class="kpi-val" id="vk-smax">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Max Velocity +ds/dt</div><div class="kpi-val" id="vk-vmax">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Exact mathematical kernels (cross-checked vs Python) ----------
+    function rareCellCaptureProb(nCells, freqP, minM) {
+      if (minM <= 0) return 1.0;
+      if (nCells < minM || freqP <= 0.0) return 0.0;
+      if (freqP >= 1.0) return 1.0;
+      const lp = Math.log(freqP);
+      const lq = Math.log1p(-freqP);
+      let logPmf = nCells * lq;
+      let cdf = Math.exp(logPmf);
+      for (let k = 0; k < minM - 1; k++) {
+        logPmf += Math.log(nCells - k) - Math.log(k + 1.0) + lp - lq;
+        cdf += Math.exp(logPmf);
+      }
+      return Math.max(0.0, Math.min(1.0, 1.0 - cdf));
+    }
+
+    function nCellsForPower(freqP, minM, target = 0.95) {
+      let lo = minM;
+      let hi = Math.max(minM + 10, Math.ceil((minM * 4.0) / freqP));
+      while (rareCellCaptureProb(hi, freqP, minM) < target) hi *= 2;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (rareCellCaptureProb(mid, freqP, minM) >= target) hi = mid;
+        else lo = mid + 1;
+      }
+      return lo;
+    }
+
+    function splitpoolCollisionRate(nCells, wells = 96, rounds = 3) {
+      const bSpace = Math.pow(wells, rounds);
+      if (nCells <= 1) return 0.0;
+      return -Math.expm1((nCells - 1.0) * Math.log1p(-1.0 / bSpace));
+    }
+
+    function splicingOdePoint(t, alphaOn, beta, gamma, tOff) {
+      function evalOn(tau) {
+        const u = (alphaOn / beta) * (-Math.expm1(-beta * tau));
+        let s;
+        if (Math.abs(gamma - beta) > 1e-7) {
+          s = (alphaOn / gamma) * (-Math.expm1(-gamma * tau))
+              - (alphaOn / (gamma - beta)) * (Math.exp(-beta * tau) - Math.exp(-gamma * tau));
+        } else {
+          s = (alphaOn / beta) * (1.0 - Math.exp(-beta * tau) - beta * tau * Math.exp(-beta * tau));
+        }
+        return [u, s];
+      }
+      let u, s;
+      if (t <= tOff) {
+        [u, s] = evalOn(t);
+      } else {
+        const [u0, s0] = evalOn(tOff);
+        const tau = t - tOff;
+        u = u0 * Math.exp(-beta * tau);
+        if (Math.abs(gamma - beta) > 1e-7) {
+          s = s0 * Math.exp(-gamma * tau) + (beta * u0 / (gamma - beta)) * (Math.exp(-beta * tau) - Math.exp(-gamma * tau));
+        } else {
+          s = (s0 + beta * u0 * tau) * Math.exp(-beta * tau);
+        }
+      }
+      return { u, s, vs: beta * u - gamma * s };
+    }
+
+    // ---------- Theme sync ----------
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove("light-theme", "dark-theme");
+      if (t === "dark") root.classList.add("dark-theme");
+      else if (t === "light") root.classList.add("light-theme");
+      renderAll();
+    }
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "theme-change") applyTheme(e.data.theme);
+    });
+    try {
+      const pTheme = window.parent?.document?.documentElement?.getAttribute("data-theme");
+      if (pTheme) applyTheme(pTheme);
+    } catch (_) {}
+
+    function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect();
+      const w = Math.max(240, Math.round(r.width));
+      const h = Math.max(180, Math.round(r.height));
+      if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // ---------- Accessible Tabs ----------
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        const on = i === idx;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.tabIndex = i === 0 ? 0 : -1;
+      t.addEventListener("click", () => activateTab(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { activateTab((i + 1) % tabs.length); tabs[(i + 1) % tabs.length].focus(); }
+        else if (e.key === "ArrowLeft") { activateTab((i - 1 + tabs.length) % tabs.length); tabs[(i - 1 + tabs.length) % tabs.length].focus(); }
+        else if (e.key === "Home") { activateTab(0); tabs[0].focus(); }
+        else if (e.key === "End") { activateTab(tabs.length - 1); tabs[tabs.length - 1].focus(); }
+      });
+    });
+
+    // ---------- State ----------
+    const st = {
+      p: 0.006, m: 15, n: 2608, rounds: 3,
+      ao: 2.0, be: 0.9, ga: 0.5, to: 4.0,
+    };
+
+    function updateSliderProgress() {
+      document.querySelectorAll('input[type="range"]').forEach((el) => {
+        const p = ((+el.value - +el.min) / (+el.max - +el.min)) * 100;
+        el.style.setProperty("--progress", p.toFixed(1) + "%");
+      });
+    }
+
+    // ---------- Tab 1 Rendering ----------
+    function renderTab1() {
+      const nInt = Math.round(st.n);
+      document.getElementById("v-p").textContent = `${(st.p * 100).toFixed(2)}%`;
+      document.getElementById("v-m").textContent = `${st.m}`;
+      document.getElementById("v-n").textContent = nInt.toLocaleString();
+
+      const prob = rareCellCaptureProb(nInt, st.p, st.m) * 100;
+      const n95 = nCellsForPower(st.p, st.m, 0.95);
+      const expC = nInt * st.p;
+      const coll = splitpoolCollisionRate(nInt, 96, st.rounds) * 100;
+
+      document.getElementById("ak-prob").textContent = `${prob.toFixed(1)}%`;
+      document.getElementById("ak-n95").textContent = n95.toLocaleString();
+      document.getElementById("ak-exp").textContent = `${expC.toFixed(1)} cells`;
+      document.getElementById("ak-col").textContent = `${coll.toFixed(2)}%`;
+
+      const cb = document.getElementById("cap-badge");
+      cb.textContent = `P(hit) = ${prob.toFixed(1)}%`;
+      cb.className = "badge " + (prob >= 95 ? "ok" : prob >= 60 ? "warn" : "bad");
+      const clb = document.getElementById("col-badge");
+      clb.textContent = `Coll: ${coll.toFixed(2)}%`;
+      clb.className = "badge " + (coll <= 5 ? "ok" : coll <= 15 ? "warn" : "bad");
+
+      // Canvas 1: Rare-cell capture prob vs log10(N) in [1k, 500k]
+      const { ctx, w, h } = setupCanvas("c-rare");
+      const pad = { l: 42, r: 14, t: 18, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const lMin = 3.0, lMax = 5.7;
+      const sx = (nv) => pad.l + ((Math.log10(Math.max(1000, nv)) - lMin) / (lMax - lMin)) * pw;
+      const sy = (pv) => pad.t + ph * (1 - pv / 100);
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (const pv of [0, 25, 50, 75, 100]) {
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(pv)); ctx.lineTo(w - pad.r, sy(pv)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px system-ui"; ctx.textAlign = "right";
+        ctx.fillText(`${pv}%`, pad.l - 5, sy(pv) + 3);
+      }
+      for (const nv of [1e3, 1e4, 1e5, 5e5]) {
+        ctx.beginPath(); ctx.moveTo(sx(nv), pad.t); ctx.lineTo(sx(nv), h - pad.b); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "center";
+        ctx.fillText(nv >= 1e5 ? `${nv / 1e3}k` : `${nv / 1e3}k`, sx(nv), h - 16);
+      }
+      // 95% line
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--ok");
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(95)); ctx.lineTo(w - pad.r, sy(95)); ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 90; i++) {
+        const nv = Math.round(Math.pow(10, lMin + (i / 90) * (lMax - lMin)));
+        const pv = rareCellCaptureProb(nv, st.p, st.m) * 100;
+        if (i === 0) ctx.moveTo(sx(nv), sy(pv)); else ctx.lineTo(sx(nv), sy(pv));
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = prob >= 95 ? css("--ok") : css("--bad");
+      ctx.beginPath(); ctx.arc(sx(nInt), sy(prob), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("Total Profiled Cells N (log scale)", pad.l + pw / 2, h - 4);
+
+      // Canvas 2: Split-pool collision curves for R=2, 3, 4
+      const c2 = setupCanvas("c-coll");
+      const c2x = c2.ctx, cw = c2.w, ch = c2.h;
+      const cp = { l: 42, r: 14, t: 18, b: 30 };
+      const cpw = cw - cp.l - cp.r, cph = ch - cp.t - cp.b;
+      c2x.clearRect(0, 0, cw, ch);
+
+      const csx = (nv) => cp.l + ((Math.log10(Math.max(1000, nv)) - lMin) / (lMax - lMin)) * cpw;
+      const csy = (pv) => cp.t + cph * (1 - pv / 100);
+
+      c2x.strokeStyle = css("--border"); c2x.lineWidth = 1;
+      for (const pv of [0, 25, 50, 75, 100]) {
+        c2x.beginPath(); c2x.moveTo(cp.l, csy(pv)); c2x.lineTo(cw - cp.r, csy(pv)); c2x.stroke();
+        c2x.fillStyle = css("--muted"); c2x.font = "9.5px system-ui"; c2x.textAlign = "right";
+        c2x.fillText(`${pv}%`, cp.l - 5, csy(pv) + 3);
+      }
+      const rCols = { 2: css("--bad"), 3: css("--warn"), 4: css("--ok") };
+      for (const r of [2, 3, 4]) {
+        c2x.save();
+        if (r !== st.rounds) c2x.setLineDash([4, 4]);
+        c2x.strokeStyle = rCols[r]; c2x.lineWidth = r === st.rounds ? 2.6 : 1.5;
+        c2x.beginPath();
+        for (let i = 0; i <= 90; i++) {
+          const nv = Math.pow(10, lMin + (i / 90) * (lMax - lMin));
+          const cv = splitpoolCollisionRate(nv, 96, r) * 100;
+          if (i === 0) c2x.moveTo(csx(nv), csy(cv)); else c2x.lineTo(csx(nv), csy(cv));
+        }
+        c2x.stroke(); c2x.restore();
+      }
+      c2x.fillStyle = rCols[st.rounds];
+      c2x.beginPath(); c2x.arc(csx(nInt), csy(coll), 5, 0, Math.PI * 2); c2x.fill();
+      c2x.textAlign = "left"; c2x.font = "bold 9.5px system-ui";
+      c2x.fillStyle = css("--bad"); c2x.fillText("R=2", cp.l + 6, cp.t + 12);
+      c2x.fillStyle = css("--warn"); c2x.fillText("R=3", cp.l + 38, cp.t + 12);
+      c2x.fillStyle = css("--ok"); c2x.fillText("R=4", cp.l + 70, cp.t + 12);
+      c2x.fillStyle = css("--muted"); c2x.font = "10px system-ui"; c2x.textAlign = "center";
+      c2x.fillText("Atlas Size N (1k → 500k)", cp.l + cpw / 2, ch - 4);
+    }
+
+    // ---------- Tab 2 Rendering ----------
+    function renderTab2() {
+      document.getElementById("v-ao").textContent = st.ao.toFixed(1);
+      document.getElementById("v-be").textContent = st.be.toFixed(1);
+      document.getElementById("v-ga").textContent = st.ga.toFixed(2);
+      document.getElementById("v-to").textContent = st.to.toFixed(1);
+
+      const tMax = st.to + Math.max(4.5, 3.2 / st.ga);
+      const ptsOn = [], ptsDn = [];
+      let uMax = 0, sMax = 0, vMax = 0;
+      for (let i = 0; i <= 100; i++) {
+        const t = (i / 100) * st.to;
+        const pt = splicingOdePoint(t, st.ao, st.be, st.ga, st.to);
+        ptsOn.push({ t, ...pt });
+        uMax = Math.max(uMax, pt.u); sMax = Math.max(sMax, pt.s); vMax = Math.max(vMax, pt.vs);
+      }
+      for (let i = 0; i <= 100; i++) {
+        const t = st.to + (i / 100) * (tMax - st.to);
+        const pt = splicingOdePoint(t, st.ao, st.be, st.ga, st.to);
+        ptsDn.push({ t, ...pt });
+        sMax = Math.max(sMax, pt.s);
+      }
+
+      const slope = st.ga / st.be;
+      document.getElementById("vk-slope").textContent = slope.toFixed(2);
+      document.getElementById("vk-umax").textContent = uMax.toFixed(2);
+      document.getElementById("vk-smax").textContent = sMax.toFixed(2);
+      document.getElementById("vk-vmax").textContent = `+${vMax.toFixed(2)}`;
+      document.getElementById("vel-badge").textContent = `Slope γ/β = ${slope.toFixed(2)}`;
+      document.getElementById("lag-badge").textContent = `Peak s = ${sMax.toFixed(2)}`;
+
+      // Canvas 1: Phase portrait (s vs u)
+      const { ctx, w, h } = setupCanvas("c-phase");
+      const pad = { l: 42, r: 16, t: 18, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const xLim = Math.max(1.2, sMax * 1.15);
+      const yLim = Math.max(1.0, Math.max(uMax, xLim * slope * 0.7) * 1.18);
+      const sx = (s) => pad.l + (s / xLim) * pw;
+      const sy = (u) => pad.t + ph * (1 - u / yLim);
+
+      ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yv = (yLim * g) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(yv)); ctx.lineTo(w - pad.r, sy(yv)); ctx.stroke();
+        ctx.fillStyle = css("--muted"); ctx.font = "9.5px ui-monospace"; ctx.textAlign = "right";
+        ctx.fillText(yv.toFixed(1), pad.l - 5, sy(yv) + 3);
+      }
+      // Steady-state line u = (gamma/beta) * s
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.6;
+      const sEnd = Math.min(xLim, yLim / slope);
+      ctx.beginPath(); ctx.moveTo(sx(0), sy(0)); ctx.lineTo(sx(sEnd), sy(sEnd * slope)); ctx.stroke();
+      ctx.restore();
+
+      // Induction & repression arcs
+      const drawArc = (arr, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.beginPath();
+        arr.forEach((p, idx) => { if (idx === 0) ctx.moveTo(sx(p.s), sy(p.u)); else ctx.lineTo(sx(p.s), sy(p.u)); });
+        ctx.stroke();
+      };
+      drawArc(ptsOn, css("--ok"));
+      drawArc(ptsDn, css("--bad"));
+
+      const peak = ptsOn[ptsOn.length - 1];
+      ctx.fillStyle = css("--accent2"); ctx.beginPath(); ctx.arc(sx(peak.s), sy(peak.u), 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = "left"; ctx.font = "bold 9.8px system-ui";
+      ctx.fillStyle = css("--ok"); ctx.fillText("— Induction (ds/dt > 0)", pad.l + 6, pad.t + 12);
+      ctx.fillStyle = css("--bad"); ctx.fillText("— Repression (ds/dt < 0)", pad.l + 6, pad.t + 25);
+      ctx.fillStyle = css("--muted"); ctx.font = "10px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("Mature Spliced s(t) [Exonic]", pad.l + pw / 2, h - 5);
+
+      // Canvas 2: Time courses u(t) and s(t)
+      const t2 = setupCanvas("c-time");
+      const tx = t2.ctx, tw = t2.w, th = t2.h;
+      const tp = { l: 42, r: 16, t: 18, b: 30 };
+      const tpw = tw - tp.l - tp.r, tph = th - tp.t - tp.b;
+      tx.clearRect(0, 0, tw, th);
+
+      const allPts = ptsOn.concat(ptsDn);
+      const vLim = Math.max(1.2, Math.max(uMax, sMax) * 1.15);
+      const tsx = (t) => tp.l + (t / tMax) * tpw;
+      const tsy = (v) => tp.t + tph * (1 - v / vLim);
+
+      tx.strokeStyle = css("--border"); tx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yv = (vLim * g) / 4;
+        tx.beginPath(); tx.moveTo(tp.l, tsy(yv)); tx.lineTo(tw - tp.r, tsy(yv)); tx.stroke();
+        tx.fillStyle = css("--muted"); tx.font = "9.5px ui-monospace"; tx.textAlign = "right";
+        tx.fillText(yv.toFixed(1), tp.l - 5, tsy(yv) + 3);
+      }
+      // Switch-off line
+      tx.save(); tx.setLineDash([4, 4]); tx.strokeStyle = css("--accent2");
+      tx.beginPath(); tx.moveTo(tsx(st.to), tp.t); tx.lineTo(tsx(st.to), th - tp.b); tx.stroke();
+      tx.restore();
+
+      const drawT = (key, col) => {
+        tx.strokeStyle = col; tx.lineWidth = 2.4; tx.beginPath();
+        allPts.forEach((p, idx) => { if (idx === 0) tx.moveTo(tsx(p.t), tsy(p[key])); else tx.lineTo(tsx(p.t), tsy(p[key])); });
+        tx.stroke();
+      };
+      drawT("u", css("--warn"));
+      drawT("s", css("--accent"));
+
+      tx.textAlign = "right"; tx.font = "bold 9.8px system-ui";
+      tx.fillStyle = css("--warn"); tx.fillText("— Unspliced u(t)", tw - tp.r - 4, tp.t + 12);
+      tx.fillStyle = css("--accent"); tx.fillText("— Spliced s(t)", tw - tp.r - 4, tp.t + 25);
+      tx.fillStyle = css("--muted"); tx.font = "10px system-ui"; tx.textAlign = "center";
+      tx.fillText("Physical Time t (t_off dashed)", tp.l + tpw / 2, th - 5);
+    }
+
+    function renderAll() {
+      updateSliderProgress();
+      if (!document.getElementById("panel-atlas").hidden) renderTab1();
+      if (!document.getElementById("panel-vel").hidden) renderTab2();
+    }
+
+    // ---------- Wire controls ----------
+    function setAtlasPreset(id, pPct, mVal, nVal, rVal) {
+      ["a-pbmc", "a-clone", "a-hsc", "a-1m"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.p = pPct / 100; st.m = mVal; st.n = nVal; setRounds(rVal, false);
+      document.getElementById("s-p").value = pPct;
+      document.getElementById("s-m").value = mVal;
+      document.getElementById("s-n").value = Math.log10(nVal).toFixed(4);
+      renderAll();
+    }
+    function setRounds(r, doRender = true) {
+      st.rounds = r;
+      [2, 3, 4].forEach((k) => document.getElementById(`r-${k}`).classList.toggle("active", k === r));
+      if (doRender) renderAll();
+    }
+    document.getElementById("a-pbmc").onclick = () => setAtlasPreset("a-pbmc", 0.60, 15, 2608, 3);
+    document.getElementById("a-clone").onclick = () => setAtlasPreset("a-clone", 0.20, 25, 20000, 3);
+    document.getElementById("a-hsc").onclick = () => setAtlasPreset("a-hsc", 0.05, 25, 67500, 3);
+    document.getElementById("a-1m").onclick = () => setAtlasPreset("a-1m", 0.02, 25, 200000, 4);
+    document.getElementById("r-2").onclick = () => setRounds(2);
+    document.getElementById("r-3").onclick = () => setRounds(3);
+    document.getElementById("r-4").onclick = () => setRounds(4);
+    document.getElementById("s-p").oninput = (e) => { st.p = +e.target.value / 100; renderAll(); };
+    document.getElementById("s-m").oninput = (e) => { st.m = +e.target.value; renderAll(); };
+    document.getElementById("s-n").oninput = (e) => { st.n = Math.pow(10, +e.target.value); renderAll(); };
+
+    function setKinPreset(id, ao, be, ga, to) {
+      ["k-std", "k-fast", "k-stab"].forEach((b) => document.getElementById(b).classList.toggle("active", b === id));
+      st.ao = ao; st.be = be; st.ga = ga; st.to = to;
+      document.getElementById("s-ao").value = ao;
+      document.getElementById("s-be").value = be;
+      document.getElementById("s-ga").value = ga;
+      document.getElementById("s-to").value = to;
+      renderAll();
+    }
+    document.getElementById("k-std").onclick = () => setKinPreset("k-std", 2.0, 0.9, 0.50, 4.0);
+    document.getElementById("k-fast").onclick = () => setKinPreset("k-fast", 2.5, 1.8, 0.40, 3.6);
+    document.getElementById("k-stab").onclick = () => setKinPreset("k-stab", 2.0, 0.9, 0.25, 4.0);
+    document.getElementById("s-ao").oninput = (e) => { st.ao = +e.target.value; renderAll(); };
+    document.getElementById("s-be").oninput = (e) => { st.be = +e.target.value; renderAll(); };
+    document.getElementById("s-ga").oninput = (e) => { st.ga = +e.target.value; renderAll(); };
+    document.getElementById("s-to").oninput = (e) => { st.to = +e.target.value; renderAll(); };
+
+    window.addEventListener("resize", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>
