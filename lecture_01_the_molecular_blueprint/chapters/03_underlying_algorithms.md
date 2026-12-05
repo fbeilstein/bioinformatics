@@ -412,18 +412,19 @@ Suppose `mash dist` reports **`91/1000`** shared hashes at $k = 21$ (*E. coli* v
 ---
 # When Mash Distance Breaks Down
 
+:::matrix { cols="42/58"}
+[[0,0]]
+![Regime 1: High-Divergence Variance Blow-Up](lecture_01_the_molecular_blueprint/images/mash_regime1_divergence.png){ width=80 center }
+![Regime 2: Unequal-Size Distortion](lecture_01_the_molecular_blueprint/images/mash_regime2_size.png){width=80}
+
+[[0,1]]
 The clean identity $D \approx 1 - \text{ANI}$ relies on two hidden assumptions: **enough surviving $k$-mers** and **comparable genome sizes** ($|A| \approx |B|$).
 
-![Mash Distance Breakdown Regimes](lecture_01_the_molecular_blueprint/images/mash_distance_regimes.png){width=60 center}
-
-:::matrix { cols="1fr 1fr" gap="30px" }
-[[0,0]]
 ### Regime 1: High Divergence ($D > 0.20$, $\text{ANI} < 80\\%$)
 - At $k = 21$ and $d = 0.25$, survival collapses to $p = e^{-5.25} \approx 0.005$ ($J \approx 0.0026 \implies \sim 2.6/1000$ hashes!).
 - Relative sampling noise explodes; if $x = 0$, $D$ saturates at $1.0$ (or $\infty$).
 - **Fix**: lower $k$ (e.g. $k = 13\text{–}15$) or increase $s$ (trading off random collisions).
 
-[[0,1]]
 ### Regime 2: Unequal Genome Sizes ($|A| \ne |B|$)
 - Suppose a small phage/plasmid $A$ is **100% identical** ($\text{ANI} = 100\\%$) to an integrated region of a large genome $B$.
 - Exact Jaccard is only $J = |A| / |B| = \rho \ll 1$, so Mash reports $D = -\frac{1}{k}\ln\frac{2\rho}{1+\rho} > 0$ — falsely exceeding $0.05$ whenever $|A|/|B| < 0.21$ (at $k=21$)!
@@ -458,7 +459,7 @@ When `mash dist` outputs `91/1000` with $p = 8.14 \times 10^{-10}$, how do we kn
 
 :::matrix { cols="50/50" gap="20px" }
 [[0,0]]
-![Statistical Significance Phase Transition](lecture_01_the_molecular_blueprint/images/pvalue_phase_transition.png){width=94 center}
+![Statistical Significance Phase Transition](lecture_01_the_molecular_blueprint/images/pvalue_phase_transition.png){width=93}
 
 ### Null Hypothesis: Two Unrelated Random Genomes
 Let two unrelated genomes contain $n_1, n_2$ unique $k$-mers drawn uniformly from the $4^k$ universe:

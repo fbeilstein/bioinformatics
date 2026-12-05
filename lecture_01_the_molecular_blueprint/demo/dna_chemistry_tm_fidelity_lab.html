@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>DNA Melting (Tm), Ionic Shielding &amp; Replication Fidelity Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 145px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.6px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+    .btn.toggle-on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.4px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+    canvas { width: 100%; height: 225px; display: block; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 9px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; text-align: center; }
+    .kpi-lbl { font-size: 10.8px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 14.5px; font-weight: 800; font-family: ui-monospace, monospace; color: var(--accent); margin-top: 2px; }
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.bad { color: var(--bad); }
+    .note { margin-top: 7px; font-size: 11.4px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="DNA Chemistry and Fidelity Labs">
+    <button role="tab" id="tab-tm" aria-selected="true" aria-controls="panel-tm">1. DNA Melting (Tₘ), GC% &amp; Salt</button>
+    <button role="tab" id="tab-fid" aria-selected="false" aria-controls="panel-fid">2. Fidelity Cascade &amp; Eigen Threshold</button>
+  </div>
+
+  <!-- TAB 1: DNA MELTING -->
+  <div role="tabpanel" id="panel-tm" aria-labelledby="tab-tm">
+    <div class="btn-group" id="tm-presets">
+      <button class="btn" data-gc="32.8" data-na="50" data-len="300">S. aureus (32.8% GC)</button>
+      <button class="btn" data-gc="43.5" data-na="50" data-len="300">B. subtilis (43.5% GC)</button>
+      <button class="btn active" data-gc="50.8" data-na="50" data-len="300">E. coli (50.8% GC)</button>
+      <button class="btn" data-gc="66.6" data-na="50" data-len="300">P. aeruginosa (66.6% GC)</button>
+      <button class="btn" data-gc="50.0" data-na="50" data-len="20">20-nt PCR Primer</button>
+    </div>
+
+    <div class="ctrl-bar">
+      <label class="ctrl">
+        <span class="ctrl-top"><span>G+C Content (%)</span><span class="ctrl-val" id="v-gc">50.8%</span></span>
+        <input type="range" id="s-gc" min="20" max="80" step="0.2" value="50.8">
+      </label>
+      <label class="ctrl">
+        <span class="ctrl-top"><span>Salt [Na⁺] (mM)</span><span class="ctrl-val" id="v-na">50 mM</span></span>
+        <input type="range" id="s-na" min="5" max="300" step="5" value="50">
+      </label>
+      <label class="ctrl">
+        <span class="ctrl-top"><span>Duplex Length L (bp)</span><span class="ctrl-val" id="v-len">300 bp</span></span>
+        <input type="range" id="s-len" min="15" max="400" step="5" value="300">
+      </label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>UV 260 nm Hyperchromicity Curve</span><span class="badge" id="tm-badge">Tₘ = 78.7 °C</span></div>
+        <canvas id="c-melt"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Marmur–Doty Tₘ vs. GC% &amp; PCR Risk</span><span class="badge ok" id="pcr-badge">Balanced GC</span></div>
+        <canvas id="c-gc"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">Melting Point Tₘ</div><div class="kpi-val" id="k-tm">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">H-Bonds / 100 bp</div><div class="kpi-val" id="k-hb">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">ΔTₘ vs. E. coli</div><div class="kpi-val" id="k-dtm">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Illumina PCR Bias</div><div class="kpi-val" id="k-bias">—</div></div>
+    </div>
+    <div class="note">Formula: Tₘ = 81.5 + 16.6·log₁₀([Na⁺]) + 0.41·GC% − 600/L. Higher [Na⁺] shields polyanionic phosphate repulsion; G≡C adds +1 H-bond and stronger π–π stacking.</div>
+  </div>
+
+  <!-- TAB 2: FIDELITY & EIGEN THRESHOLD -->
+  <div role="tabpanel" id="panel-fid" aria-labelledby="tab-fid" hidden>
+    <div class="btn-group" id="fid-presets">
+      <button class="btn" data-mode="ebola">Ebola RdRp (19 kb)</button>
+      <button class="btn" data-mode="cov2">SARS-CoV-2 +ExoN (30 kb)</button>
+      <button class="btn active" data-mode="ecoli">E. coli Pol III + MMR (4.6 Mb)</button>
+      <button class="btn" data-mode="illumina">Illumina Q30 Read (4.6 Mb)</button>
+      <button class="btn" data-mode="ont">Raw 1-Pass Nanopore (4.6 Mb)</button>
+    </div>
+
+    <div class="ctrl-bar">
+      <div class="ctrl" style="flex:1.45;">
+        <span class="ctrl-top"><span>Toggle Active Replication Layers (Custom DNA Pol)</span></span>
+        <div class="btn-group" style="margin:3px 0 0 0;">
+          <button class="btn toggle-on" id="t-pol">Pol Induced Fit (×10⁻³)</button>
+          <button class="btn toggle-on" id="t-exo">3'→5' Exo Proofread (×10⁻²)</button>
+          <button class="btn toggle-on" id="t-mmr">Mismatch Repair (×10⁻³)</button>
+        </div>
+      </div>
+      <label class="ctrl" style="min-width:130px;">
+        <span class="ctrl-top"><span>Genome Size log₁₀(G)</span><span class="ctrl-val" id="v-g">4.64 Mbp</span></span>
+        <input type="range" id="s-g" min="4.0" max="9.5" step="0.05" value="6.67">
+      </label>
+      <label class="ctrl" style="min-width:110px;">
+        <span class="ctrl-top"><span>k-mer Length</span><span class="ctrl-val" id="v-k">k = 21</span></span>
+        <input type="range" id="s-k" min="11" max="31" step="2" value="21">
+      </label>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>Accuracy −log₁₀(μ) Across Mechanisms</span><span class="badge ok" id="fid-badge">μ = 1.0×10⁻¹⁰</span></div>
+        <canvas id="c-fid"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Eigen Error Threshold (G·μ ≈ 1)</span><span class="badge ok" id="eig-badge">Safe Zone</span></div>
+        <canvas id="c-eig"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">Per-Base Error μ</div><div class="kpi-val" id="k-mu">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Errors / Genome (G·μ)</div><div class="kpi-val" id="k-gmu">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Eigen Ceiling (1/μ)</div><div class="kpi-val" id="k-gmax">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Intact k-mers (1−μ)ᵏ</div><div class="kpi-val" id="k-kmer">—</div></div>
+    </div>
+    <div class="note">Why 5'→3' synthesis is universal: only 5'→3' elongation keeps a fresh incoming dNTP triphosphate after 3'→5' exonuclease excision — raising biological accuracy 10⁷× above raw sequencers!</div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.classList.remove('light-theme', 'dark-theme');
+      if (t === 'light') root.classList.add('light-theme');
+      else if (t === 'dark') root.classList.add('dark-theme');
+      renderAll();
+    }
+    window.addEventListener('message', e => { if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme); });
+    try { window.parent.postMessage({ type: 'get-theme' }, '*'); } catch (_) {}
+    const mqDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mqDark && mqDark.addEventListener) {
+      mqDark.addEventListener('change', () => {
+        if (!document.documentElement.classList.contains('light-theme') &&
+            !document.documentElement.classList.contains('dark-theme')) renderAll();
+      });
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === idx)); panels[i].hidden = (i !== idx); });
+      requestAnimationFrame(renderAll);
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight') { const n = (i + 1) % tabs.length; tabs[n].focus(); selectTab(n); }
+        else if (e.key === 'ArrowLeft') { const n = (i - 1 + tabs.length) % tabs.length; tabs[n].focus(); selectTab(n); }
+      });
+    });
+
+    function setupCanvas(canvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(160, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    // ================= TAB 1: DNA MELTING =================
+    function calcTm(gc, naMm, len) {
+      const naM = Math.max(0.001, naMm / 1000);
+      return 81.5 + 16.6 * Math.log10(naM) + 0.41 * gc - 600.0 / len;
+    }
+
+    function renderTab1() {
+      const gc = parseFloat($('s-gc').value);
+      const na = parseFloat($('s-na').value);
+      const len = parseFloat($('s-len').value);
+      $('v-gc').textContent = `${gc.toFixed(1)}%`;
+      $('v-na').textContent = `${na.toFixed(0)} mM`;
+      $('v-len').textContent = `${len.toFixed(0)} bp`;
+
+      const tm = calcTm(gc, na, len);
+      const tmEcoli = calcTm(50.8, 50, 300);
+      const dtm = tm - tmEcoli;
+      const hb = 200 + gc;
+
+      $('tm-badge').textContent = `Tₘ = ${tm.toFixed(1)} °C`;
+      $('k-tm').textContent = `${tm.toFixed(1)} °C`;
+      $('k-hb').textContent = `${hb.toFixed(0)}`;
+      $('k-dtm').textContent = `${dtm >= 0 ? '+' : ''}${dtm.toFixed(1)} °C`;
+
+      const pcrBadge = $('pcr-badge');
+      const kBias = $('k-bias');
+      if (gc < 35) {
+        pcrBadge.textContent = 'AT-Rich Dropout Risk'; pcrBadge.className = 'badge warn';
+        kBias.textContent = 'AT Dropout'; kBias.className = 'kpi-val warn';
+      } else if (gc > 65) {
+        pcrBadge.textContent = 'GC Hairpin Risk'; pcrBadge.className = 'badge bad';
+        kBias.textContent = 'GC Hairpins'; kBias.className = 'kpi-val bad';
+      } else {
+        pcrBadge.textContent = 'Balanced GC'; pcrBadge.className = 'badge ok';
+        kBias.textContent = 'Uniform PCR'; kBias.className = 'kpi-val ok';
+      }
+
+      const bg = cssVar('--bg'), text = cssVar('--text'), muted = cssVar('--muted'),
+            border = cssVar('--border'), accent = cssVar('--accent'), accent2 = cssVar('--accent2');
+
+      // Left Canvas: UV 260 nm cooperative melting curve
+      {
+        const { ctx, w, h } = setupCanvas($('c-melt'));
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        const pL = 42, pR = 14, pT = 16, pB = 30;
+        const pw = w - pL - pR, ph = h - pT - pB;
+        const Tmin = 30, Tmax = 105;
+        const xOf = T => pL + ((T - Tmin) / (Tmax - Tmin)) * pw;
+        const yOf = A => pT + ph - ((A - 0.96) / 0.49) * ph;
+
+        // Grid
+        ctx.strokeStyle = border; ctx.lineWidth = 0.6;
+        [40, 55, 70, 85, 100].forEach(T => {
+          const x = xOf(T);
+          ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, pT + ph); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '10px ui-monospace, monospace';
+          ctx.fillText(`${T}°`, x - 9, pT + ph + 14);
+        });
+        [1.0, 1.2, 1.4].forEach(A => {
+          const y = yOf(A);
+          ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + pw, y); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '10px ui-monospace, monospace';
+          ctx.fillText(A.toFixed(1), 6, y + 3);
+        });
+        ctx.fillStyle = muted; ctx.font = '10.5px system-ui, sans-serif';
+        ctx.fillText('Temperature (°C)', pL + pw / 2 - 40, h - 4);
+
+        // Reference E. coli ghost curve
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = muted; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const T = Tmin + (i / 120) * (Tmax - Tmin);
+          const A = 1.0 + 0.40 / (1 + Math.exp(-(T - tmEcoli) / 1.7));
+          if (i === 0) ctx.moveTo(xOf(T), yOf(A)); else ctx.lineTo(xOf(T), yOf(A));
+        }
+        ctx.stroke(); ctx.restore();
+        ctx.fillStyle = muted; ctx.font = '9.5px system-ui, sans-serif';
+        ctx.fillText('E. coli ref', Math.min(pL + pw - 52, xOf(tmEcoli) + 4), yOf(1.36));
+
+        // Active melting curve (sharper for longer DNA)
+        const width = len < 40 ? 3.2 : 1.6;
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const T = Tmin + (i / 140) * (Tmax - Tmin);
+          const A = 1.0 + 0.40 / (1 + Math.exp(-(T - tm) / width));
+          if (i === 0) ctx.moveTo(xOf(T), yOf(A)); else ctx.lineTo(xOf(T), yOf(A));
+        }
+        ctx.stroke();
+
+        // Tm marker
+        const xm = xOf(Math.max(Tmin, Math.min(Tmax, tm))), ym = yOf(1.20);
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = accent2; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(xm, pT + ph); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pL, ym); ctx.lineTo(xm, ym); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = accent2; ctx.beginPath(); ctx.arc(xm, ym, 4.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = text; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillText(`Tₘ=${tm.toFixed(1)}°C`, Math.min(pL + pw - 74, Math.max(pL + 4, xm - 30)), ym - 9);
+      }
+
+      // Right Canvas: Tm vs GC% + PCR risk zones
+      {
+        const { ctx, w, h } = setupCanvas($('c-gc'));
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        const pL = 42, pR = 14, pT = 16, pB = 30;
+        const pw = w - pL - pR, ph = h - pT - pB;
+        const xOf = g => pL + ((g - 20) / 60) * pw;
+        const yOf = t => pT + ph - ((t - 35) / 65) * ph;
+
+        // Shaded extremes
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+        ctx.fillRect(pL, pT, xOf(35) - pL, ph);
+        ctx.fillStyle = 'rgba(124, 58, 237, 0.14)';
+        ctx.fillRect(xOf(65), pT, pL + pw - xOf(65), ph);
+
+        ctx.strokeStyle = border; ctx.lineWidth = 0.6;
+        [20, 35, 50, 65, 80].forEach(g => {
+          const x = xOf(g);
+          ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, pT + ph); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '10px ui-monospace, monospace';
+          ctx.fillText(`${g}%`, x - 9, pT + ph + 14);
+        });
+        [40, 60, 80, 95].forEach(t => {
+          const y = yOf(t);
+          ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + pw, y); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '10px ui-monospace, monospace';
+          ctx.fillText(`${t}°`, 8, y + 3);
+        });
+        ctx.fillStyle = muted; ctx.font = '10.5px system-ui, sans-serif';
+        ctx.fillText('Genomic GC Content (%)', pL + pw / 2 - 58, h - 4);
+
+        // Line for current salt & length
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(xOf(20), yOf(calcTm(20, na, len)));
+        ctx.lineTo(xOf(80), yOf(calcTm(80, na, len)));
+        ctx.stroke();
+
+        // Current point
+        const xc = xOf(gc), yc = yOf(Math.max(35, Math.min(100, tm)));
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.arc(xc, yc, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.stroke();
+
+        ctx.fillStyle = '#d97706'; ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.fillText('AT dropout', pL + 4, pT + 13);
+        ctx.fillStyle = accent2;
+        ctx.fillText('GC hairpins', xOf(65) + 4, pT + ph - 7);
+      }
+    }
+
+    // ================= TAB 2: FIDELITY & EIGEN =================
+    let fidState = { mode: 'ecoli', pol: true, exo: true, mmr: true, custom: false };
+
+    function getActiveMu() {
+      if (!fidState.custom) {
+        if (fidState.mode === 'ebola') return { mu: 6e-5, label: 'Ebola RdRp' };
+        if (fidState.mode === 'cov2') return { mu: 1.5e-6, label: 'SARS-CoV-2 +ExoN' };
+        if (fidState.mode === 'illumina') return { mu: 1e-3, label: 'Illumina Q30' };
+        if (fidState.mode === 'ont') return { mu: 1e-2, label: 'Raw Nanopore' };
+      }
+      let mu = 1e-2; // Base-pairing thermodynamics only
+      if (fidState.pol) mu *= 3e-3;  // -> 3e-5
+      if (fidState.exo) mu *= 3.3e-3; // -> 1e-7
+      if (fidState.mmr) mu *= 1e-3;   // -> 1e-10
+      const parts = ['H-bonds'];
+      if (fidState.pol) parts.push('Pol');
+      if (fidState.exo) parts.push('Exo');
+      if (fidState.mmr) parts.push('MMR');
+      return { mu, label: parts.join('+') };
+    }
+
+    function fmtSci(x) {
+      if (x >= 0.01 && x < 1000) return x.toPrecision(3);
+      const e = Math.floor(Math.log10(x));
+      const m = x / Math.pow(10, e);
+      return `${m.toFixed(1)}×10^${e}`;
+    }
+
+    function fmtBp(g) {
+      if (g >= 1e9) return `${(g / 1e9).toFixed(2)} Gbp`;
+      if (g >= 1e6) return `${(g / 1e6).toFixed(2)} Mbp`;
+      if (g >= 1e3) return `${(g / 1e3).toFixed(1)} kb`;
+      return `${g.toFixed(0)} bp`;
+    }
+
+    function renderTab2() {
+      const logG = parseFloat($('s-g').value);
+      const G = Math.pow(10, logG);
+      const k = parseInt($('s-k').value, 10);
+      $('v-g').textContent = fmtBp(G);
+      $('v-k').textContent = `k = ${k}`;
+
+      const { mu, label } = getActiveMu();
+      const gmu = G * mu;
+      const gmax = 1.0 / mu;
+      const kSurv = Math.pow(1.0 - mu, k) * 100;
+
+      $('k-mu').textContent = fmtSci(mu);
+      $('k-gmu').textContent = gmu < 0.001 ? fmtSci(gmu) : gmu.toFixed(3);
+      $('k-gmax').textContent = fmtBp(gmax);
+      $('k-kmer').textContent = `${kSurv.toFixed(kSurv > 99 ? 2 : 1)}%`;
+
+      $('fid-badge').textContent = `${label} · Q${(-10 * Math.log10(mu)).toFixed(0)}`;
+      const eigB = $('eig-badge'), kgmu = $('k-gmu');
+      if (gmu > 1.0) {
+        eigB.textContent = 'Error Catastrophe (G·μ > 1)!'; eigB.className = 'badge bad';
+        kgmu.className = 'kpi-val bad';
+      } else if (gmu > 0.1) {
+        eigB.textContent = 'Near Quasispecies Edge'; eigB.className = 'badge warn';
+        kgmu.className = 'kpi-val warn';
+      } else {
+        eigB.textContent = 'Stable Faithful Replication'; eigB.className = 'badge ok';
+        kgmu.className = 'kpi-val ok';
+      }
+
+      const bg = cssVar('--bg'), text = cssVar('--text'), muted = cssVar('--muted'),
+            border = cssVar('--border'), accent = cssVar('--accent'), accent2 = cssVar('--accent2');
+
+      // Left Canvas: Fidelity bar comparison
+      {
+        const { ctx, w, h } = setupCanvas($('c-fid'));
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        const pL = 36, pR = 12, pT = 18, pB = 34;
+        const pw = w - pL - pR, ph = h - pT - pB;
+        const items = [
+          { n: 'ONT', e: 1e-2, c: '#ef4444' },
+          { n: 'Illum', e: 1e-3, c: '#f97316' },
+          { n: 'Ebola', e: 6e-5, c: '#a855f7' },
+          { n: 'CoV-2', e: 1.5e-6, c: '#7c3aed' },
+          { n: 'Pol+Exo', e: 1e-7, c: '#0284c7' },
+          { n: 'InVivo', e: 1e-10, c: '#16a34a' },
+          { n: 'ACTIVE', e: mu, c: '#2563eb', hl: true },
+        ];
+        const bw = pw / items.length;
+        ctx.strokeStyle = border; ctx.lineWidth = 0.6;
+        [2, 4, 6, 8, 10].forEach(yVal => {
+          const y = pT + ph - (yVal / 11) * ph;
+          ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + pw, y); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '9.5px ui-monospace, monospace';
+          ctx.fillText(`10⁻${yVal}`, 2, y + 3);
+        });
+        items.forEach((it, idx) => {
+          const acc = Math.min(10.8, -Math.log10(it.e));
+          const bh = (acc / 11) * ph;
+          const x = pL + idx * bw + 4;
+          const rw = Math.max(10, bw - 8);
+          ctx.fillStyle = it.c;
+          ctx.globalAlpha = it.hl ? 1.0 : 0.62;
+          ctx.fillRect(x, pT + ph - bh, rw, bh);
+          ctx.globalAlpha = 1.0;
+          if (it.hl) { ctx.strokeStyle = text; ctx.lineWidth = 1.8; ctx.strokeRect(x, pT + ph - bh, rw, bh); }
+          ctx.fillStyle = it.hl ? accent : muted;
+          ctx.font = it.hl ? 'bold 9.5px system-ui, sans-serif' : '9.5px system-ui, sans-serif';
+          ctx.fillText(it.n, x + 1, pT + ph + 13);
+        });
+      }
+
+      // Right Canvas: Eigen's Error Threshold log-log plane
+      {
+        const { ctx, w, h } = setupCanvas($('c-eig'));
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        const pL = 44, pR = 12, pT = 16, pB = 30;
+        const pw = w - pL - pR, ph = h - pT - pB;
+        const xOf = lg => pL + ((lg - 3.5) / 6.5) * pw;       // log10(G): 3.5 -> 10
+        const yOf = lm => pT + ph - ((lm + 11) / 9.5) * ph;   // log10(mu): -11 -> -1.5
+
+        // Catastrophe zone above log10(mu) = -log10(G)
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(xOf(3.5), pT);
+        ctx.lineTo(xOf(10.0), pT);
+        ctx.lineTo(xOf(10.0), yOf(-10.0));
+        ctx.lineTo(xOf(3.5), yOf(-3.5));
+        ctx.closePath(); ctx.fill();
+
+        // Threshold line G*mu = 1
+        ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(xOf(3.5), yOf(-3.5)); ctx.lineTo(xOf(10.0), yOf(-10.0)); ctx.stroke();
+        ctx.restore();
+
+        // Grid ticks
+        ctx.strokeStyle = border; ctx.lineWidth = 0.6;
+        [4, 6, 8, 10].forEach(lg => {
+          const x = xOf(lg);
+          ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, pT + ph); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '9.5px ui-monospace, monospace';
+          ctx.fillText(`10^${lg}`, x - 11, pT + ph + 13);
+        });
+        [-10, -7, -4, -2].forEach(lm => {
+          const y = yOf(lm);
+          ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + pw, y); ctx.stroke();
+          ctx.fillStyle = muted; ctx.font = '9.5px ui-monospace, monospace';
+          ctx.fillText(`10^${lm}`, 3, y + 3);
+        });
+        ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText('Genome Size G (bp)', pL + pw / 2 - 46, h - 4);
+        ctx.fillStyle = '#dc2626'; ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.fillText('Error Catastrophe (G·μ > 1)', pL + pw - 135, pT + 13);
+
+        // Reference landmarks
+        [
+          { n: 'Ebola', lg: 4.28, lm: -4.22, c: '#a855f7' },
+          { n: 'CoV-2', lg: 4.48, lm: -5.82, c: '#7c3aed' },
+          { n: 'E.coli', lg: 6.67, lm: -9.30, c: '#16a34a' },
+        ].forEach(pt => {
+          ctx.fillStyle = pt.c; ctx.globalAlpha = 0.7;
+          ctx.beginPath(); ctx.arc(xOf(pt.lg), yOf(pt.lm), 3.6, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1.0;
+          ctx.fillStyle = muted; ctx.font = '9px system-ui, sans-serif';
+          ctx.fillText(pt.n, xOf(pt.lg) + 5, yOf(pt.lm) + 3);
+        });
+
+        // Active live dot
+        const xa = xOf(Math.max(3.5, Math.min(10, logG)));
+        const ya = yOf(Math.max(-11, Math.min(-1.5, Math.log10(mu))));
+        ctx.fillStyle = gmu > 1 ? '#dc2626' : accent;
+        ctx.beginPath(); ctx.arc(xa, ya, 6.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+
+    // Tab 1 events
+    ['s-gc', 's-na', 's-len'].forEach(id => $(id).addEventListener('input', () => {
+      document.querySelectorAll('#tm-presets .btn').forEach(b => b.classList.remove('active'));
+      renderTab1();
+    }));
+    document.querySelectorAll('#tm-presets .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#tm-presets .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        $('s-gc').value = btn.dataset.gc;
+        $('s-na').value = btn.dataset.na;
+        $('s-len').value = btn.dataset.len;
+        renderTab1();
+      });
+    });
+
+    // Tab 2 events
+    function syncToggles() {
+      $('t-pol').classList.toggle('toggle-on', fidState.pol);
+      $('t-exo').classList.toggle('toggle-on', fidState.exo);
+      $('t-mmr').classList.toggle('toggle-on', fidState.mmr);
+    }
+    ['pol', 'exo', 'mmr'].forEach(key => {
+      $('t-' + key).addEventListener('click', () => {
+        fidState.custom = true;
+        fidState[key] = !fidState[key];
+        document.querySelectorAll('#fid-presets .btn').forEach(b => b.classList.remove('active'));
+        syncToggles();
+        renderTab2();
+      });
+    });
+    document.querySelectorAll('#fid-presets .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#fid-presets .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        fidState.mode = btn.dataset.mode;
+        fidState.custom = (btn.dataset.mode === 'ecoli');
+        if (btn.dataset.mode === 'ebola') { $('s-g').value = 4.28; $('s-k').value = 13; fidState.pol = true; fidState.exo = false; fidState.mmr = false; }
+        else if (btn.dataset.mode === 'cov2') { $('s-g').value = 4.48; $('s-k').value = 13; fidState.pol = true; fidState.exo = true; fidState.mmr = false; }
+        else if (btn.dataset.mode === 'ecoli') { $('s-g').value = 6.67; $('s-k').value = 21; fidState.pol = true; fidState.exo = true; fidState.mmr = true; }
+        else { $('s-g').value = 6.67; $('s-k').value = 21; fidState.pol = false; fidState.exo = false; fidState.mmr = false; }
+        syncToggles();
+        renderTab2();
+      });
+    });
+    ['s-g', 's-k'].forEach(id => $(id).addEventListener('input', renderTab2));
+
+    new ResizeObserver(renderAll).observe($('c-melt'));
+    syncToggles();
+    renderAll();
+  </script>
+</body>
+</html>
+
