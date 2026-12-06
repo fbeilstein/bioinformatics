@@ -9,7 +9,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_01_fastp_mash.ipynb)
      
 **2. Evolutionary Divergence (Homology & Comparative Genomics)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_02_evolutionary_divergence.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_02_evolutionary_divergence.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_02_evolutionary_divergence.ipynb)
      
 **3. Genetic Polymorphism & Disease (Variant Calling)**
