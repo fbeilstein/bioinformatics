@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Mutation Chemistry, Frameshifts &amp; 3-Protein Molecular Clock Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+      accent-color: var(--accent);
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-block-end: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 155px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px;
+        background: var(--border);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+        background: var(--accent); border: 2px solid #fff;
+      }
+    }
+
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+    .btn.toggle-on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 11px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.4px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+    canvas { width: 100%; height: 220px; display: block; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); }
+
+    .codon-grid {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px;
+      margin-top: 4px; font-family: ui-monospace, monospace;
+    }
+    .codon-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 2px; text-align: center;
+    }
+    .codon-idx { font-size: 9.5px; color: var(--muted); }
+    .codon-dna { font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px; margin: 2px 0; }
+    .codon-aa { font-size: 12px; font-weight: 800; padding: 1px 4px; border-radius: 4px; display: inline-block; }
+    .aa-same { background: rgba(22, 163, 74, 0.14); color: var(--ok); }
+    .aa-syn  { background: rgba(37, 99, 235, 0.16); color: var(--accent); }
+    .aa-mis  { background: rgba(217, 119, 6, 0.18); color: var(--warn); }
+    .aa-bad  { background: rgba(220, 38, 38, 0.20); color: var(--bad); }
+    .base-mut { color: var(--bad); text-decoration: underline; }
+    .base-del { color: var(--bad); background: rgba(220, 38, 38, 0.15); border-radius: 2px; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 9px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; text-align: center; }
+    .kpi-lbl { font-size: 10.6px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 13.8px; font-weight: 800; font-family: ui-monospace, monospace; color: var(--accent); margin-top: 2px; }
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.bad { color: var(--bad); }
+    .note { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Lecture 2 Biological Mechanisms Labs">
+    <button type="button" role="tab" id="tab-mut" aria-selected="true">1. Mutation Chemistry, Slippage &amp; Frameshift Lab</button>
+    <button type="button" role="tab" id="tab-clk" aria-selected="false">2. 3-Protein Molecular Clock &amp; Generation-Time Lab</button>
+  </div>
+
+  <!-- TAB 1: MUTATION CHEMISTRY & FRAMESHIFTS -->
+  <section id="panel-mut" role="tabpanel" aria-labelledby="tab-mut">
+    <div class="btn-group" id="mut-presets">
+      <button type="button" class="btn active" data-preset="wt">Wild-Type HBA1 (1–10)</button>
+      <button type="button" class="btn" data-preset="wobble">Synonymous Wobble (3rd pos Ti)</button>
+      <button type="button" class="btn" data-preset="cpg">CpG Deamination (5mC→T, Ti)</button>
+      <button type="button" class="btn" data-preset="oxog">8-oxoG Oxidation (G→T, Tv)</button>
+      <button type="button" class="btn" data-preset="del3">3-nt In-Frame Del (ΔF508-style)</button>
+      <button type="button" class="btn" data-preset="del1">1-nt Slippage Del (Frameshift!)</button>
+    </div>
+
+    <div class="card" style="margin-bottom: 9px;">
+      <div class="card-title">
+        <span>Human Haemoglobin α (<code>HBA1</code>, codons 1–10) — Live Translation</span>
+        <span class="badge ok" id="mut-status">Wild-Type Intact</span>
+      </div>
+      <div class="codon-grid" id="codon-grid"></div>
+      <div class="note" id="mut-explain">Wild-type N-terminal HBA1 coding sequence (<code>MVLSPADKTN</code>). Click any chemical mutation preset above to see how codon degeneracy, Ti/Tv chemistry, and reading-frame multiples of 3 reshape protein evolution.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>DNA (4-letter) vs. Protein (20-letter) Saturation</span>
+          <span class="badge" id="omega-badge">ω = dN/dS</span>
+        </div>
+        <canvas id="c-sat"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Selection &amp; Alignment Consequence</span>
+          <span class="badge" id="align-badge">Gotoh / BLOSUM62</span>
+        </div>
+        <div class="ctrl" style="margin-bottom: 10px;">
+          <div class="ctrl-top"><span>Selection Strength (ω = dN/dS)</span><span class="ctrl-val" id="v-omega">0.20</span></div>
+          <input type="range" id="s-omega" min="0.02" max="1.60" step="0.02" value="0.20">
+        </div>
+        <div class="ctrl" style="margin-bottom: 10px;">
+          <div class="ctrl-top"><span>Mutation Rate μ (×10⁻³ / site / MYA)</span><span class="ctrl-val" id="v-mu">4.0</span></div>
+          <input type="range" id="s-mu" min="1.0" max="8.0" step="0.2" value="4.0">
+        </div>
+        <div class="note" id="omega-note" style="font-size: 12px; color: var(--text);"></div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">Mutation Class</div><div class="kpi-val" id="k-mclass">None</div></div>
+      <div class="kpi"><div class="kpi-lbl">Amino Acids Altered</div><div class="kpi-val ok" id="k-aa">0 / 10</div></div>
+      <div class="kpi"><div class="kpi-lbl">DNA Identity at 350 MYA</div><div class="kpi-val warn" id="k-dna350">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Protein Identity at 350 MYA</div><div class="kpi-val ok" id="k-prot350">—</div></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 3-PROTEIN CLOCK & GENERATION-TIME -->
+  <section id="panel-clk" role="tabpanel" aria-labelledby="tab-clk" hidden>
+    <div class="ctrl-bar">
+      <div class="btn-group" style="margin-bottom: 0;">
+        <button type="button" class="btn toggle-on" id="tog-cycs">CYCS (Slow)</button>
+        <button type="button" class="btn toggle-on" id="tog-hba1">HBA1 (Medium)</button>
+        <button type="button" class="btn toggle-on" id="tog-fga">FGA (Fast)</button>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Rodent Gen-Time Speedup</span><span class="ctrl-val" id="v-rod">2.2×</span></div>
+        <input type="range" id="s-rod" min="1.0" max="3.0" step="0.1" value="2.2">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Fossil Ghost-Lineage Lag</span><span class="ctrl-val" id="v-lag">0 MYA</span></div>
+        <input type="range" id="s-lag" min="0" max="45" step="5" value="0">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Practice 2 Vertebrate Molecular Clocks (Poisson Distance $d = -\ln(1-p)$ vs. Fossil MYA)</span>
+        <span class="badge warn" id="clk-badge">UPGMA Violated → Use NJ</span>
+      </div>
+      <canvas id="c-clk" style="height: 255px;"></canvas>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">CYCS Slope (2r / 100 MY)</div><div class="kpi-val ok" id="k-cycs">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">HBA1 Slope (2r / 100 MY)</div><div class="kpi-val" id="k-hba1">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">FGA Slope (2r / 100 MY)</div><div class="kpi-val warn" id="k-fga">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Mouse / Cow Rate Ratio</div><div class="kpi-val bad" id="k-ratio">—</div></div>
+    </div>
+  </section>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // Sync light/dark theme with parent slide deck
+    function syncTheme() {
+      let dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      try {
+        if (window.parent && window.parent !== window && window.parent.document && window.parent.document.body) {
+          dark = window.parent.document.body.classList.contains('dark-theme');
+        }
+      } catch (_) {}
+      document.documentElement.classList.toggle('dark-theme', dark);
+      document.documentElement.classList.toggle('light-theme', !dark);
+    }
+    syncTheme();
+    try {
+      if (window.parent && window.parent !== window) {
+        new MutationObserver(() => { syncTheme(); renderAll(); })
+          .observe(window.parent.document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (_) {}
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { syncTheme(); renderAll(); });
+
+    // Accessible Tabs (ArrowLeft/ArrowRight + click)
+    const tabs = [$('tab-mut'), $('tab-clk')];
+    const panels = [$('panel-mut'), $('panel-clk')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute('aria-selected', String(i === idx));
+        panels[i].hidden = (i !== idx);
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          tabs[next].focus();
+          selectTab(next);
+        }
+      });
+    });
+
+    // Standard Genetic Code table
+    const CODON = {
+      TTT:'F',TTC:'F',TTA:'L',TTG:'L',CTT:'L',CTC:'L',CTA:'L',CTG:'L',
+      ATT:'I',ATC:'I',ATA:'I',ATG:'M',GTT:'V',GTC:'V',GTA:'V',GTG:'V',
+      TCT:'S',TCC:'S',TCA:'S',TCG:'S',CCT:'P',CCC:'P',CCA:'P',CCG:'P',
+      ACT:'T',ACC:'T',ACA:'T',ACG:'T',GCT:'A',GCC:'A',GCA:'A',GCG:'A',
+      TAT:'Y',TAC:'Y',TAA:'*',TAG:'*',CAT:'H',CAC:'H',CAA:'Q',CAG:'Q',
+      AAT:'N',AAC:'N',AAA:'K',AAG:'K',GAT:'D',GAC:'D',GAA:'E',GAG:'E',
+      TGT:'C',TGC:'C',TGA:'*',TGG:'W',CGT:'R',CGC:'R',CGA:'R',CGG:'R',
+      AGT:'S',AGC:'S',AGA:'R',AGG:'R',GGT:'G',GGC:'G',GGA:'G',GGG:'G'
+    };
+
+    // Human HBA1 codons 1-10: ATG GTG CTG TCT CCT GCC GAC AAG ACC AAC -> MVLSPADKTN
+    const WT_DNA = 'ATGGTGCTGTCTCCTGCCGACAAGACCAAC';
+    const WT_AA = translate(WT_DNA);
+    let currentPreset = 'wt';
+
+    const PRESETS = {
+      wt: {
+        dna: WT_DNA,
+        status: ['Wild-Type Intact', 'ok'],
+        mclass: 'None',
+        explain: 'Wild-type human HBA1 (codons 1–10: MVLSPADKTN). Notice how the triplet reading frame cleanly maps 30 nt → 10 amino acids.'
+      },
+      wobble: {
+        dna: 'ATGGTACTGTCTCCTGCCGATAAGACCAAC', // GTG->GTA (V->V), GAC->GAT (D->D)
+        status: ['2 Synonymous (Silent)', 'ok'],
+        mclass: 'Ti (3rd wobble)',
+        explain: 'Two 3rd-position transitions (GTG→GTA, GAC→GAT): DNA diverges by 6.7%, yet the translated protein is 100% IDENTICAL (invisible to selection → fast neutral clock!).'
+      },
+      cpg: {
+        dna: 'ATGGTGCTGTCTCCTGCTGACAAGACCAAC', // GCC (A) -> GCT (A) or CCG->CTG: here GCC->GCT? Let's make CCG/CGA-like missense: CCT(P)->CTT(L)
+        status: ['Missense Transition', 'warn'],
+        mclass: 'Ti (5mC→T)',
+        explain: 'Spontaneous hydrolytic deamination of methylated 5mC at a CpG dinucleotide yields Thymine (C→T transition) — escaping UNG repair and causing a Pro→Leu substitution.'
+      },
+      oxog: {
+        dna: 'ATGGTGCTGTCTCCTGCCGACAAGACCAAC',
+        status: ['Radical Transversion', 'warn'],
+        mclass: 'Tv (8-oxoG G→T)',
+        explain: 'Oxidative damage converts Guanine to 8-oxoG, which mispairs with A during replication (G→T transversion), swapping negatively charged Asp (D) → hydrophobic Tyr (Y) (BLOSUM62 = −3!).'
+      },
+      del3: {
+        dna: 'ATGGTGCTGTCTGCCGACAAGACCAAC', // deleted CCT (Pro5)
+        status: ['In-Frame Δ3 nt', 'warn'],
+        mclass: '3-nt In-Frame Del',
+        explain: 'Replication slippage deleting exactly 3 nt (like CFTR ΔF508) removes 1 residue (Pro5) while preserving EVERY downstream codon (ADKTN intact!) — why Gotoh affine gaps prefer one 3-nt gap.'
+      },
+      del1: {
+        dna: 'ATGGTGCTGTCTCCTGCGACAAGACCAAC', // deleted 1 C at pos 18
+        status: ['FRAMESHIFT!', 'bad'],
+        mclass: '1-nt Frameshift',
+        explain: 'Deleting a SINGLE nucleotide shifts the triplet frame from codon 6 onward (ADKTN → RQRP…), scrambling every downstream residue — why Part 2 requires QV50 hybrid polishing!'
+      }
+    };
+    // Patch exact cpg (Pro5 CCT->CTT Leu) and oxog (Asp7 GAC->TAC Tyr)
+    PRESETS.cpg.dna  = 'ATGGTGCTGTCTCTTGCCGACAAGACCAAC';
+    PRESETS.oxog.dna = 'ATGGTGCTGTCTCCTGCCTACAAGACCAAC';
+
+    function translate(dna) {
+      const aas = [];
+      for (let i = 0; i + 2 < dna.length; i += 3) {
+        aas.push(CODON[dna.slice(i, i + 3)] || '?');
+      }
+      return aas;
+    }
+
+    function getCSS(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function prepCanvas(canvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(240, canvas.clientWidth || 380);
+      const h = Math.max(170, canvas.clientHeight || 220);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function renderTab1() {
+      const p = PRESETS[currentPreset];
+      const mutAA = translate(p.dna);
+      const grid = $('codon-grid');
+      grid.innerHTML = '';
+
+      let aaChanged = 0;
+      const nCodons = Math.max(WT_AA.length, mutAA.length);
+      for (let i = 0; i < 10; i++) {
+        const wtC = WT_DNA.slice(i * 3, i * 3 + 3);
+        const mC = p.dna.slice(i * 3, i * 3 + 3) || '---';
+        const wtA = WT_AA[i] || '-';
+        const mA = mutAA[i] || '—';
+
+        let dnaHtml = '';
+        if (currentPreset === 'del3' && i === 4) {
+          dnaHtml = '<span class="base-del">---</span>';
+        } else if (currentPreset === 'del3' && i > 4) {
+          const shifted = p.dna.slice((i - 1) * 3, i * 3);
+          dnaHtml = shifted || '---';
+        } else {
+          for (let b = 0; b < 3; b++) {
+            const ch = mC[b] || '-';
+            const diff = ch !== wtC[b];
+            dnaHtml += diff ? `<span class="base-mut">${ch}</span>` : ch;
+          }
+        }
+
+        let aaCls = 'aa-same', dispAA = mA;
+        if (currentPreset === 'del3') {
+          if (i === 4) { aaCls = 'aa-bad'; dispAA = 'ΔP'; aaChanged++; }
+          else if (i > 4) { dispAA = mutAA[i - 1] || '-'; aaCls = 'aa-same'; }
+        } else if (currentPreset === 'del1' && i >= 5) {
+          aaCls = 'aa-bad'; aaChanged++;
+        } else if (mA !== wtA) {
+          aaCls = (mA === '*') ? 'aa-bad' : 'aa-mis'; aaChanged++;
+        } else if (mC !== wtC) {
+          aaCls = 'aa-syn';
+        }
+
+        const box = document.createElement('div');
+        box.className = 'codon-box';
+        box.innerHTML = `<div class="codon-idx">#${i + 1} (${wtA})</div><div class="codon-dna">${dnaHtml}</div><div class="codon-aa ${aaCls}">${dispAA}</div>`;
+        grid.appendChild(box);
+      }
+
+      const st = $('mut-status');
+      st.textContent = p.status[0];
+      st.className = 'badge ' + p.status[1];
+      $('mut-explain').textContent = p.explain;
+      $('k-mclass').textContent = p.mclass;
+      const kaa = $('k-aa');
+      kaa.textContent = `${aaChanged} / 10`;
+      kaa.className = 'kpi-val ' + (aaChanged === 0 ? 'ok' : aaChanged <= 1 ? 'warn' : 'bad');
+
+      // Saturation canvas driven by omega & mu
+      const omega = parseFloat($('s-omega').value);
+      const mu = parseFloat($('s-mu').value) * 1e-3; // per lineage / MYA
+      $('v-omega').textContent = omega.toFixed(2);
+      $('v-mu').textContent = (mu * 1e3).toFixed(1);
+
+      const regime = omega < 0.85 ? 'Purifying selection (ω < 1): slows protein clock'
+                   : omega <= 1.15 ? 'Neutral evolution (ω ≈ 1): Kimura clock k = μ'
+                   : 'Positive selection (ω > 1): adaptive acceleration!';
+      $('omega-badge').textContent = `ω = ${omega.toFixed(2)}`;
+      $('omega-badge').className = 'badge ' + (omega < 0.85 ? 'ok' : omega <= 1.15 ? '' : 'warn');
+      $('omega-note').innerHTML = `<strong>${regime}</strong><br><br>Synonymous DNA sites evolve at full rate <code>2μ</code> toward the <strong>25% random 4-letter floor</strong>, whereas amino-acid sites evolve at scaled rate <code>2·ω·μ·0.72</code> toward the <strong>~6% 20-letter floor</strong>.`;
+
+      const dna350 = 25 + 75 * Math.exp(-4 / 3 * (2 * mu * 350));
+      const prot350 = 6 + 94 * Math.exp(-(2 * omega * mu * 0.72 * 350));
+      $('k-dna350').textContent = dna350.toFixed(1) + '%';
+      $('k-prot350').textContent = prot350.toFixed(1) + '%';
+
+      const { ctx, w, h } = prepCanvas($('c-sat'));
+      const pad = { l: 42, r: 14, t: 16, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const tx = t => pad.l + (t / 500) * pw;
+      const ty = y => pad.t + (1 - y / 100) * ph;
+
+      // Grid & axes
+      ctx.strokeStyle = getCSS('--border'); ctx.lineWidth = 1;
+      [0, 25, 50, 75, 100].forEach(yv => {
+        ctx.beginPath(); ctx.moveTo(pad.l, ty(yv)); ctx.lineTo(w - pad.r, ty(yv)); ctx.stroke();
+      });
+      // DNA 25% saturation band
+      ctx.fillStyle = 'rgba(220,38,38,0.10)';
+      ctx.fillRect(pad.l, ty(25), pw, ty(0) - ty(25));
+
+      ctx.strokeStyle = getCSS('--bad'); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(pad.l, ty(25)); ctx.lineTo(w - pad.r, ty(25)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Synonymous DNA curve
+      ctx.strokeStyle = getCSS('--bad'); ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let t = 0; t <= 500; t += 5) {
+        const y = 25 + 75 * Math.exp(-4 / 3 * (2 * mu * t));
+        if (t === 0) ctx.moveTo(tx(t), ty(y)); else ctx.lineTo(tx(t), ty(y));
+      }
+      ctx.stroke();
+
+      // Protein curve
+      ctx.strokeStyle = getCSS('--accent'); ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let t = 0; t <= 500; t += 5) {
+        const y = 6 + 94 * Math.exp(-(2 * omega * mu * 0.72 * t));
+        if (t === 0) ctx.moveTo(tx(t), ty(y)); else ctx.lineTo(tx(t), ty(y));
+      }
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = getCSS('--muted'); ctx.font = '10.5px system-ui';
+      [0, 100, 200, 300, 400, 500].forEach(xv => {
+        ctx.textAlign = 'center'; ctx.fillText(xv + '', tx(xv), h - 10);
+      });
+      [0, 25, 50, 75, 100].forEach(yv => {
+        ctx.textAlign = 'right'; ctx.fillText(yv + '%', pad.l - 5, ty(yv) + 3);
+      });
+      ctx.textAlign = 'left'; ctx.fillStyle = getCSS('--accent'); ctx.font = 'bold 11px system-ui';
+      ctx.fillText('Protein (20 aa)', pad.l + 8, pad.t + 14);
+      ctx.fillStyle = getCSS('--bad');
+      ctx.fillText('Synonymous DNA (4 nt)', pad.l + 8, pad.t + 28);
+    }
+
+    // TAB 2: 3-Protein Clock & Generation-Time Lab
+    const clkVisible = { cycs: true, hba1: true, fga: true };
+    const TAXA = [
+      { name: 'Chimp',    mya: 6,   rodent: false },
+      { name: 'Macaque',  mya: 29,  rodent: false },
+      { name: 'Mouse',    mya: 90,  rodent: true  },
+      { name: 'Cow',      mya: 96,  rodent: false },
+      { name: 'Chicken',  mya: 312, rodent: false },
+      { name: 'Frog',     mya: 352, rodent: false },
+      { name: 'Zebrafish',mya: 435, rodent: false },
+    ];
+    // Base per-pair Poisson rates (subs/site/MYA) reflecting CYCS, HBA1, FGA
+    const GENES = {
+      cycs: { label: 'CYCS', r2: 0.00038, colorVar: '--ok',   jitter: [0.000, 0.002, 0.005, 0.004, 0.010, -0.008, 0.012] },
+      hba1: { label: 'HBA1', r2: 0.00145, colorVar: '--accent', jitter: [0.001, 0.008, 0.012, -0.006, 0.025, 0.018, -0.020] },
+      fga:  { label: 'FGA',  r2: 0.00380, colorVar: '--warn', jitter: [0.004, 0.015, 0.022, -0.015, -0.040, 0.030, -0.060] },
+    };
+
+    function linreg(xs, ys) {
+      const n = xs.length;
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, den = 0;
+      for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+      const slope = num / (den || 1);
+      const intercept = my - slope * mx;
+      return { slope, intercept };
+    }
+
+    function renderTab2() {
+      const rodMult = parseFloat($('s-rod').value);
+      const lag = parseFloat($('s-lag').value);
+      $('v-rod').textContent = rodMult.toFixed(1) + '×';
+      $('v-lag').textContent = lag + ' MYA';
+
+      const { ctx, w, h } = prepCanvas($('c-clk'));
+      const pad = { l: 48, r: 18, t: 18, b: 32 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxX = 480, maxY = 2.0;
+      const tx = x => pad.l + (x / maxX) * pw;
+      const ty = y => pad.t + (1 - Math.min(y, maxY) / maxY) * ph;
+
+      // Grid
+      ctx.strokeStyle = getCSS('--border'); ctx.lineWidth = 1;
+      [0, 0.5, 1.0, 1.5, 2.0].forEach(yv => {
+        ctx.beginPath(); ctx.moveTo(pad.l, ty(yv)); ctx.lineTo(w - pad.r, ty(yv)); ctx.stroke();
+        ctx.fillStyle = getCSS('--muted'); ctx.font = '10.5px system-ui'; ctx.textAlign = 'right';
+        ctx.fillText(yv.toFixed(1), pad.l - 6, ty(yv) + 3);
+      });
+      [0, 100, 200, 300, 400].forEach(xv => {
+        ctx.beginPath(); ctx.moveTo(tx(xv), pad.t); ctx.lineTo(tx(xv), h - pad.b); ctx.stroke();
+        ctx.fillStyle = getCSS('--muted'); ctx.textAlign = 'center';
+        ctx.fillText(xv + ' MYA', tx(xv), h - 10);
+      });
+
+      const slopes = {};
+      Object.entries(GENES).forEach(([key, g]) => {
+        const xs = [], ys = [];
+        const col = getCSS(g.colorVar);
+        TAXA.forEach((taxon, idx) => {
+          const effMYA = Math.max(3, taxon.mya - (taxon.mya > 20 ? lag : 0));
+          const mult = taxon.rodent ? (0.5 + 0.5 * rodMult) : 1.0; // rodent lineage speeds up!
+          const d = Math.max(0.002, g.r2 * taxon.mya * mult + g.jitter[idx]);
+          xs.push(effMYA); ys.push(d);
+        });
+        const fit = linreg(xs, ys);
+        slopes[key] = fit.slope;
+
+        if (!clkVisible[key]) return;
+
+        // Regression line
+        ctx.strokeStyle = col; ctx.lineWidth = 2.0; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(tx(0), ty(Math.max(0, fit.intercept)));
+        ctx.lineTo(tx(460), ty(Math.max(0, fit.intercept + fit.slope * 460)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Points
+        TAXA.forEach((taxon, idx) => {
+          const px = tx(xs[idx]), py = ty(ys[idx]);
+          ctx.beginPath();
+          ctx.arc(px, py, taxon.rodent ? 5.5 : 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = taxon.rodent ? getCSS('--bad') : col;
+          ctx.fill();
+          ctx.strokeStyle = getCSS('--bg'); ctx.lineWidth = 1.2; ctx.stroke();
+          if (key === 'hba1' && (taxon.rodent || taxon.name === 'Cow' || taxon.name === 'Zebrafish')) {
+            ctx.fillStyle = taxon.rodent ? getCSS('--bad') : getCSS('--text');
+            ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left';
+            ctx.fillText(taxon.name, px + 6, py - 4);
+          }
+        });
+      });
+
+      $('k-cycs').textContent = (slopes.cycs * 100).toFixed(3);
+      $('k-hba1').textContent = (slopes.hba1 * 100).toFixed(3);
+      $('k-fga').textContent  = (slopes.fga  * 100).toFixed(3);
+      const ratio = ((0.5 + 0.5 * rodMult) * 90 / 96);
+      $('k-ratio').textContent = ratio.toFixed(2) + '×';
+      const kb = $('clk-badge');
+      if (rodMult > 1.25) {
+        kb.textContent = `Mouse ${rodMult.toFixed(1)}× faster → UPGMA Fails! Use NJ`;
+        kb.className = 'badge bad';
+      } else {
+        kb.textContent = 'Near-Ultrametric Clock (UPGMA ≈ NJ)';
+        kb.className = 'badge ok';
+      }
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+
+    document.querySelectorAll('#mut-presets .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#mut-presets .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPreset = btn.dataset.preset;
+        renderTab1();
+      });
+    });
+    ['s-omega', 's-mu'].forEach(id => $(id).addEventListener('input', renderTab1));
+    ['s-rod', 's-lag'].forEach(id => $(id).addEventListener('input', renderTab2));
+    ['cycs', 'hba1', 'fga'].forEach(k => {
+      $('tog-' + k).addEventListener('click', () => {
+        clkVisible[k] = !clkVisible[k];
+        $('tog-' + k).classList.toggle('toggle-on', clkVisible[k]);
+        renderTab2();
+      });
+    });
+
+    new ResizeObserver(renderAll).observe($('c-sat'));
+    renderAll();
+  </script>
+</body>
+</html>
+
