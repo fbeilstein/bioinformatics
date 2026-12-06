@@ -324,7 +324,7 @@ In 1962–1971, **Zuckerkandl, Pauling &amp; Dickerson** discovered that when Po
 
 :::matrix { cols="46/54" gap="26px" }
 [[0,0]]
-![Classic Dickerson-Geis molecular clock comparing Fibrinopeptides, Hemoglobin, Cytochrome c, and Histone H4](lecture_02_evolutionary_divergence/images/tb_voet_fig7_23_molecular_clock.png){ width=87 }
+![Classic Dickerson-Geis molecular clock comparing Fibrinopeptides, Hemoglobin, Cytochrome c, and Histone H4](lecture_02_evolutionary_divergence/images/tb_voet_fig7_23_molecular_clock.png){ width=86 }
 <p class="credit">Rates of evolution of four proteins across geological time — Unit Evolutionary Period (MY per 1% change) shown on each line (Voet &amp; Voet, Biochemistry, 4th Ed., Fig. 7-23; Irving Geis).</p>
 
 [[0,1]]{.dense}
