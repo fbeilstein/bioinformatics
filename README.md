@@ -13,7 +13,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_02_evolutionary_divergence.ipynb)
      
 **3. Genetic Polymorphism & Disease (Variant Calling)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_03_genetic_polymorphism_disease.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_03_genetic_polymorphism_disease.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_03_genetic_polymorphism.ipynb)
      
 **4. Transcribing the Message (Bulk RNA-Seq Quantification)**
