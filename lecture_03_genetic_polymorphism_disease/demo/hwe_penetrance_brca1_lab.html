@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>HWE Priors, Reference Capture Bias &amp; BRCA1 Variant Interpreter Lab</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-theme) {
+        --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+        --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+        --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    :root.light-theme {
+      color-scheme: light;
+      --bg: #ffffff; --surface: #f8fafc; --surface2: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #2563eb; --accent2: #7c3aed; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    :root.dark-theme {
+      color-scheme: dark;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #0b1220;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --accent: #60a5fa; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.38;
+      accent-color: var(--accent);
+    }
+    .tablist { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; overflow-x: auto; }
+    [role="tab"] {
+      position: relative; flex: none; appearance: none; background: transparent; border: 0;
+      padding: 6px 14px 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-block-end: 3px solid var(--accent);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+
+    .ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; min-width: 145px; flex: 1; font-size: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .ctrl-val { font-family: ui-monospace, monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    @supports not (accent-color: auto) {
+      input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 4px; background: var(--border); }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      }
+    }
+
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .btn {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px;
+      font: inherit; font-size: 11.4px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 11px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12.2px; margin-bottom: 6px; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.6px; font-weight: 700;
+      font-family: ui-monospace, monospace; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+    canvas { width: 100%; height: 225px; display: block; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 9px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; text-align: center; }
+    .kpi-lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 13.6px; font-weight: 800; font-family: ui-monospace, monospace; color: var(--accent); margin-top: 2px; }
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.bad { color: var(--bad); }
+
+    .info-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+      padding: 8px 10px; font-size: 12px; line-height: 1.4;
+    }
+    .phase-row { display: flex; gap: 6px; margin: 6px 0; font-family: ui-monospace, monospace; font-size: 11.8px; }
+    .hap {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px; text-align: center;
+    }
+    .mut-pill { color: var(--bad); font-weight: 800; }
+    .wt-pill { color: var(--ok); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="tablist" role="tablist" aria-label="Lecture 3 Biological Mechanisms Labs">
+    <button type="button" role="tab" id="tab-hwe" aria-selected="true">1. HWE Priors, Phasing &amp; Capture Bias</button>
+    <button type="button" role="tab" id="tab-brca" aria-selected="false">2. BRCA1 Variant Interpreter &amp; Tumor VAF</button>
+  </div>
+
+  <!-- TAB 1: HWE PRIORS, PHASING & CAPTURE BIAS -->
+  <section id="panel-hwe" role="tabpanel" aria-labelledby="tab-hwe">
+    <div class="ctrl-bar">
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Alt Allele Frequency f (log)</span><span class="ctrl-val" id="v-f">0.010</span></div>
+        <input type="range" id="s-f" min="-4" max="-0.301" step="0.02" value="-2.0">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Inbreeding / Wahlund F</span><span class="ctrl-val" id="v-inb">0.00</span></div>
+        <input type="range" id="s-inb" min="0" max="0.25" step="0.01" value="0.00">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Capture Mismatch ΔΔG (kcal/mol)</span><span class="ctrl-val" id="v-ddg">0.08</span></div>
+        <input type="range" id="s-ddg" min="0" max="1.2" step="0.04" value="0.08">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Hardy–Weinberg Genotype Priors (with Inbreeding F)</span>
+          <span class="badge" id="hwe-badge">Strict HWE</span>
+        </div>
+        <canvas id="c-hwe"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Diploid Phasing: cis (0|0 + 1|1) vs. trans (1|0 + 0|1)</span>
+          <span class="badge ok" id="phase-badge">cis — Carrier</span>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn active" id="b-cis">cis (Same Chromosome)</button>
+          <button type="button" class="btn" id="b-trans">trans (Compound Het!)</button>
+        </div>
+        <div class="phase-row" id="phase-viz"></div>
+        <div class="info-box" id="phase-note"></div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">P(0/1) Heterozygote</div><div class="kpi-val ok" id="k-p01">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">P(1/1) Hom Alt</div><div class="kpi-val warn" id="k-p11">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Het : HomAlt Odds</div><div class="kpi-val" id="k-odds">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Expected Het AAF (Capture)</div><div class="kpi-val" id="k-aaf">—</div></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BRCA1 VARIANT INTERPRETER & TUMOR VAF -->
+  <section id="panel-brca" role="tabpanel" aria-labelledby="tab-brca" hidden>
+    <div class="btn-group" id="var-presets">
+      <button type="button" class="btn active" data-v="rs1799966">NA12878 43071077 T&gt;C (rs1799966)</button>
+      <button type="button" class="btn" data-v="fs">43071077 T&gt;TC (Frameshift!)</button>
+      <button type="button" class="btn" data-v="c61g">RING C61G (Zn²⁺ Loss)</button>
+      <button type="button" class="btn" data-v="m1775r">BRCT M1775R (Fold Loss)</button>
+      <button type="button" class="btn" data-v="vus">Exon 11 Rare Missense (VUS)</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Variant Consequence &amp; ACMG Clinical Tier</span>
+          <span class="badge ok" id="acmg-badge">Benign ★★★</span>
+        </div>
+        <div class="info-box" id="var-detail" style="margin-bottom: 8px;"></div>
+        <div class="ctrl-bar" style="margin-bottom: 0;">
+          <div class="ctrl">
+            <div class="ctrl-top"><span>Tumor Purity α</span><span class="ctrl-val" id="v-pur">60%</span></div>
+            <input type="range" id="s-pur" min="5" max="100" step="5" value="60">
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-top"><span>Subclonal Fraction CCF</span><span class="ctrl-val" id="v-ccf">100%</span></div>
+            <input type="range" id="s-ccf" min="10" max="100" step="5" value="100">
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Expected VAF Across Clinical Regimes</span>
+          <span class="badge warn" id="vaf-badge">Germline vs. Somatic</span>
+        </div>
+        <canvas id="c-vaf"></canvas>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">gnomAD Allele Freq</div><div class="kpi-val" id="k-gnomad">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">HR Repair / NMD</div><div class="kpi-val" id="k-hr">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Tumor Germline+LOH VAF</div><div class="kpi-val warn" id="k-loh">—</div></div>
+      <div class="kpi"><div class="kpi-lbl">Somatic Subclone VAF</div><div class="kpi-val bad" id="k-som">—</div></div>
+    </div>
+  </section>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // Sync theme with parent slide deck
+    function syncTheme() {
+      let dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      try {
+        if (window.parent && window.parent !== window && window.parent.document && window.parent.document.body) {
+          dark = window.parent.document.body.classList.contains('dark-theme');
+        }
+      } catch (_) {}
+      document.documentElement.classList.toggle('dark-theme', dark);
+      document.documentElement.classList.toggle('light-theme', !dark);
+    }
+    syncTheme();
+    try {
+      if (window.parent && window.parent !== window) {
+        new MutationObserver(() => { syncTheme(); renderAll(); })
+          .observe(window.parent.document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (_) {}
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { syncTheme(); renderAll(); });
+
+    // Accessible Tabs
+    const tabs = [$('tab-hwe'), $('tab-brca')];
+    const panels = [$('panel-hwe'), $('panel-brca')];
+    function selectTab(idx) {
+      tabs.forEach((t, i) => {
+        t.setAttribute('aria-selected', String(i === idx));
+        panels[i].hidden = (i !== idx);
+      });
+      renderAll();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(i));
+      t.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          tabs[next].focus();
+          selectTab(next);
+        }
+      });
+    });
+
+    function getCSS(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function prepCanvas(canvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(240, canvas.clientWidth || 380);
+      const h = Math.max(170, canvas.clientHeight || 225);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // TAB 1 STATE
+    let phaseMode = 'cis';
+    function renderTab1() {
+      const f = Math.pow(10, parseFloat($('s-f').value));
+      const F = parseFloat($('s-inb').value);
+      const ddg = parseFloat($('s-ddg').value); // kcal/mol at 65 C (RT ≈ 0.672 kcal/mol)
+
+      $('v-f').textContent = f < 0.001 ? f.toExponential(1) : f.toFixed(4);
+      $('v-inb').textContent = F.toFixed(2);
+      $('v-ddg').textContent = ddg.toFixed(2);
+
+      // Inbreeding-adjusted HWE (Wright's F)
+      const p00 = (1 - f) ** 2 + F * f * (1 - f);
+      const p01 = 2 * f * (1 - f) * (1 - F);
+      const p11 = f ** 2 + F * f * (1 - f);
+      const odds = p01 / Math.max(p11, 1e-12);
+
+      // Reference capture bias: alt capture efficiency ~ exp(-ddg / RT), RT = 0.672 kcal/mol at 65°C
+      const relEff = Math.exp(-ddg / 0.672);
+      const hetAAF = relEff / (1 + relEff);
+
+      $('k-p01').textContent = (p01 * 100).toFixed(p01 < 0.01 ? 3 : 2) + '%';
+      $('k-p11').textContent = (p11 * 100).toFixed(p11 < 0.001 ? 4 : 2) + '%';
+      $('k-odds').textContent = odds >= 10 ? Math.round(odds) + '×' : odds.toFixed(2) + '×';
+      $('k-aaf').textContent = hetAAF.toFixed(3);
+      $('k-aaf').className = 'kpi-val ' + (hetAAF < 0.43 ? 'warn' : 'ok');
+
+      const hb = $('hwe-badge');
+      if (F > 0.005) {
+        hb.textContent = `Het Deficit (−${Math.round(F * 100)}%)`;
+        hb.className = 'badge warn';
+      } else {
+        hb.textContent = 'Strict HWE (F = 0)';
+        hb.className = 'badge ok';
+      }
+
+      // Draw HWE curves with current f vertical marker
+      const { ctx, w, h } = prepCanvas($('c-hwe'));
+      const pad = { l: 40, r: 14, t: 16, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const tx = x => pad.l + x * pw;
+      const ty = y => pad.t + (1 - y) * ph;
+
+      ctx.strokeStyle = getCSS('--border'); ctx.lineWidth = 1;
+      [0, 0.25, 0.5, 0.75, 1].forEach(yv => {
+        ctx.beginPath(); ctx.moveTo(pad.l, ty(yv)); ctx.lineTo(w - pad.r, ty(yv)); ctx.stroke();
+      });
+
+      const drawCurve = (fn, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.3; ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const x = i / 100;
+          const y = fn(x);
+          if (i === 0) ctx.moveTo(tx(x), ty(y)); else ctx.lineTo(tx(x), ty(y));
+        }
+        ctx.stroke();
+      };
+      drawCurve(x => (1 - x) ** 2 + F * x * (1 - x), getCSS('--accent'));
+      drawCurve(x => 2 * x * (1 - x) * (1 - F), getCSS('--ok'));
+      drawCurve(x => x ** 2 + F * x * (1 - x), getCSS('--bad'));
+
+      // Current f line
+      ctx.strokeStyle = getCSS('--warn'); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(tx(f), pad.t); ctx.lineTo(tx(f), h - pad.b); ctx.stroke();
+      ctx.setLineDash([]);
+
+      [[p00, '--accent'], [p01, '--ok'], [p11, '--bad']].forEach(([val, cv]) => {
+        ctx.beginPath(); ctx.arc(tx(f), ty(val), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = getCSS(cv); ctx.fill();
+      });
+
+      ctx.fillStyle = getCSS('--muted'); ctx.font = '10.5px system-ui';
+      [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+        ctx.textAlign = 'center'; ctx.fillText(v.toFixed(2), tx(v), h - 10);
+        ctx.textAlign = 'right'; ctx.fillText(v.toFixed(2), pad.l - 5, ty(v) + 3);
+      });
+      ctx.textAlign = 'left'; ctx.font = 'bold 10.5px system-ui';
+      ctx.fillStyle = getCSS('--accent'); ctx.fillText('0/0', pad.l + 6, pad.t + 12);
+      ctx.fillStyle = getCSS('--ok');     ctx.fillText('0/1', pad.l + 36, pad.t + 12);
+      ctx.fillStyle = getCSS('--bad');    ctx.fillText('1/1', pad.l + 66, pad.t + 12);
+
+      // Phasing box
+      if (phaseMode === 'cis') {
+        $('phase-badge').textContent = 'cis — Unaffected Carrier';
+        $('phase-badge').className = 'badge ok';
+        $('phase-viz').innerHTML = `
+          <div class="hap">Chr A (Mat): <span class="mut-pill">m₁</span> ─── <span class="mut-pill">m₂</span> (Broken)</div>
+          <div class="hap">Chr B (Pat): <span class="wt-pill">WT</span> ─── <span class="wt-pill">WT</span> (Intact!)</div>`;
+        $('phase-note').innerHTML = '<strong>VCF phased:</strong> <code>1|0</code> &amp; <code>1|0</code>. Both recessive LoF mutations sit on the <em>same</em> chromosome copy — the intact wild-type copy rescues function (healthy carrier).';
+      } else {
+        $('phase-badge').textContent = 'trans — Affected (Compound Het!)';
+        $('phase-badge').className = 'badge bad';
+        $('phase-viz').innerHTML = `
+          <div class="hap">Chr A (Mat): <span class="mut-pill">m₁</span> ─── <span class="wt-pill">WT</span> (Broken)</div>
+          <div class="hap">Chr B (Pat): <span class="wt-pill">WT</span> ─── <span class="mut-pill">m₂</span> (Broken)</div>`;
+        $('phase-note').innerHTML = '<strong>VCF phased:</strong> <code>1|0</code> &amp; <code>0|1</code>. Each parental chromosome is knocked out at a different exon — <strong>0% functional protein</strong> (recessive disease). Unphased <code>0/1</code> + <code>0/1</code> cannot tell these apart without trio/long-read phasing!';
+      }
+    }
+
+    // TAB 2: BRCA1 VARIANT INTERPRETER & TUMOR VAF
+    const VARS = {
+      rs1799966: {
+        tier: ['Benign ★★★ (ENIGMA)', 'ok'],
+        gnomad: '32.4%', hr: 'Intact (100%)',
+        html: '<strong>chr17:43,071,077 T&gt;C (p.Ser1613Gly)</strong> — Found heterozygous (<code>0/1</code>, DP=322) in healthy <code>NA12878</code>! Common solvent-exposed polymorphism outside RING/BRCT catalytic cores. <em>Proves missense ≠ pathogenic!</em>'
+      },
+      fs: {
+        tier: ['Pathogenic ★★★', 'bad'],
+        gnomad: '< 0.001%', hr: 'NMD Decay (LoF!)',
+        html: '<strong>chr17:43,071,077 T&gt;TC (1-bp frameshift insertion)</strong> — Exact SAME coordinate as benign <code>rs1799966</code>, but inserts <code>C</code> → premature STOP → <strong>Nonsense-Mediated Decay (NMD)</strong>! Why Practice 3 matches exact <code>(CHROM, POS, REF, ALT)</code>.'
+      },
+      c61g: {
+        tier: ['Pathogenic ★★★', 'bad'],
+        gnomad: '0.002%', hr: 'RING E3 Dead!',
+        html: '<strong>BRCA1 p.Cys61Gly (RING domain)</strong> — Removes a conserved <code>Cys</code> coordinating structural <strong>Zn²⁺</strong> in the BARD1 E3 ubiquitin-ligase interface. Destroys HR repair → high lifetime breast (~72%) &amp; ovarian (~44%) risk; sensitive to <strong>PARP inhibitors</strong>!'
+      },
+      m1775r: {
+        tier: ['Pathogenic ★★★', 'bad'],
+        gnomad: '0.0004%', hr: 'BRCT Fold Lost!',
+        html: '<strong>BRCA1 p.Met1775Arg (BRCT repeat)</strong> — Replaces buried hydrophobic Met with positively charged Arg inside the BRCT phosphopeptide-binding core, destabilizing folding and abolishing CtIP/BACH1 recruitment at DSBs.'
+      },
+      vus: {
+        tier: ['VUS (Uncertain)', 'warn'],
+        gnomad: '0.0008%', hr: 'Unknown (SGE?)',
+        html: '<strong>Rare Exon 11 missense substitution</strong> — Too rare in gnomAD to invoke ACMG Benign (<code>BA1/BS1</code>), yet inside the flexible Exon 11 scaffold with weak in-silico consensus. Clinical labs do NOT act surgically on a VUS until functional assays (e.g., <strong>Saturation Genome Editing</strong>) resolve it.'
+      }
+    };
+    let curVar = 'rs1799966';
+
+    function renderTab2() {
+      const v = VARS[curVar];
+      const alpha = parseFloat($('s-pur').value) / 100; // tumor purity
+      const ccf = parseFloat($('s-ccf').value) / 100;   // cancer cell fraction
+      $('v-pur').textContent = Math.round(alpha * 100) + '%';
+      $('v-ccf').textContent = Math.round(ccf * 100) + '%';
+
+      const ab = $('acmg-badge');
+      ab.textContent = v.tier[0]; ab.className = 'badge ' + v.tier[1];
+      $('var-detail').innerHTML = v.html;
+      $('k-gnomad').textContent = v.gnomad;
+      $('k-hr').textContent = v.hr;
+      $('k-hr').className = 'kpi-val ' + (v.tier[1] === 'ok' ? 'ok' : v.tier[1] === 'warn' ? 'warn' : 'bad');
+
+      // Expected VAF formulas (diploid baseline, LOH loses WT allele in tumor cells -> CN_t=1 or CN-neutral 2:0!)
+      const vafGerm = 0.50;
+      // Copy-neutral LOH in tumor cells (2 mutant copies) + normal diploid stroma (1 mutant, 1 WT):
+      // VAF = (2*alpha + 1*(1-alpha)) / 2 = 0.5 + 0.5*alpha
+      const vafLOH = 0.5 + 0.5 * alpha;
+      // Somatic mutation in fraction ccf of tumor cells (1 mutant copy out of 2): VAF = 0.5 * alpha * ccf
+      const vafSom = 0.5 * alpha * ccf;
+      // Plasma ctDNA (assume 1% shedding of tumor DNA)
+      const vafCt = 0.5 * 0.01 * ccf;
+
+      $('k-loh').textContent = (vafLOH * 100).toFixed(1) + '%';
+      $('k-som').textContent = (vafSom * 100).toFixed(1) + '%';
+
+      // Draw bar comparison
+      const { ctx, w, h } = prepCanvas($('c-vaf'));
+      const pad = { l: 44, r: 16, t: 20, b: 38 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.clearRect(0, 0, w, h);
+
+      const bars = [
+        { lbl: 'Germline\n0/1 (Blood)', val: vafGerm * 100, col: getCSS('--accent') },
+        { lbl: 'Tumor\nGerm+LOH',      val: vafLOH * 100,  col: getCSS('--warn') },
+        { lbl: 'Somatic\nSubclone',     val: vafSom * 100,  col: getCSS('--bad') },
+        { lbl: 'Plasma\nctDNA',         val: Math.max(0.5, vafCt * 100), real: vafCt * 100, col: getCSS('--accent2') },
+      ];
+      const ty = y => pad.t + (1 - y / 100) * ph;
+      ctx.strokeStyle = getCSS('--border'); ctx.lineWidth = 1;
+      [0, 25, 50, 75, 100].forEach(yv => {
+        ctx.beginPath(); ctx.moveTo(pad.l, ty(yv)); ctx.lineTo(w - pad.r, ty(yv)); ctx.stroke();
+        ctx.fillStyle = getCSS('--muted'); ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+        ctx.fillText(yv + '%', pad.l - 5, ty(yv) + 3);
+      });
+
+      const slot = pw / bars.length;
+      const bw = Math.min(54, slot * 0.56);
+      bars.forEach((b, i) => {
+        const x = pad.l + i * slot + (slot - bw) / 2;
+        const y = ty(b.val);
+        const bh = ty(0) - y;
+        ctx.fillStyle = b.col;
+        ctx.fillRect(x, y, bw, bh);
+        ctx.fillStyle = getCSS('--text'); ctx.font = 'bold 10.5px ui-monospace, monospace'; ctx.textAlign = 'center';
+        const txt = (b.real !== undefined ? b.real.toFixed(2) : b.val.toFixed(1)) + '%';
+        ctx.fillText(txt, x + bw / 2, y - 5);
+        ctx.fillStyle = getCSS('--muted'); ctx.font = '10px system-ui';
+        b.lbl.split('\n').forEach((ln, li) => ctx.fillText(ln, x + bw / 2, h - 22 + li * 12));
+      });
+    }
+
+    function renderAll() { renderTab1(); renderTab2(); }
+
+    ['s-f', 's-inb', 's-ddg'].forEach(id => $(id).addEventListener('input', renderTab1));
+    $('b-cis').addEventListener('click', () => { phaseMode = 'cis'; $('b-cis').classList.add('active'); $('b-trans').classList.remove('active'); renderTab1(); });
+    $('b-trans').addEventListener('click', () => { phaseMode = 'trans'; $('b-trans').classList.add('active'); $('b-cis').classList.remove('active'); renderTab1(); });
+    document.querySelectorAll('#var-presets .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#var-presets .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        curVar = btn.dataset.v;
+        renderTab2();
+      });
+    });
+    ['s-pur', 's-ccf'].forEach(id => $(id).addEventListener('input', renderTab2));
+
+    new ResizeObserver(renderAll).observe($('c-hwe'));
+    renderAll();
+  </script>
+</body>
+</html>
+

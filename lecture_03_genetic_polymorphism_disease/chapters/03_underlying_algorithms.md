@@ -273,12 +273,11 @@ Test real BRCA1 scenarios live: **(1)** inspect `rs3092994` (`21 REF / 19 ALT`) 
 <iframe src="lecture_03_genetic_polymorphism_disease/demo/bayesian_genotyper_lab.html" title="Interactive Bayesian Diploid Genotyper and HWE Prior Lab" style="width: 100%; height: 590px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--secondary-bg);"></iframe>
 
 ---
-
 # Confidence Metrics: Site `QUAL` vs. Sample `GL` & `GQ`
 
 A common variant-calling mistake is treating VCF **`QUAL`** as genotype certainty. They answer **different probability questions**:
 
-![Site QUAL vs Genotype GQ Paradox Across Pure ALT Depth](lecture_03_genetic_polymorphism_disease/images/qual_vs_gq_paradox.png){width=96% center}
+![Site QUAL vs Genotype GQ Paradox Across Pure ALT Depth](lecture_03_genetic_polymorphism_disease/images/qual_vs_gq_paradox.png){width=95}
 
 :::matrix { .smaller-table .dense cols="1fr" margin-top: 6px; }
 [[0,0]]
