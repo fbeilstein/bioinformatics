@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 4 Part 1 Lab — mRNA Turnover Kinetics &amp; Negative Binomial Noise</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --card-alt: #f1f5f9;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0ea5e9;
+    --accent-2: #ea580c;
+    --danger: #dc2626;
+    --ok: #16a34a;
+    --canvas-bg: #ffffff;
+    --grid: #e2e8f0;
+  }
+  html[data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-alt: #0f172a;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #fb923c;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --canvas-bg: #0b1220;
+    --grid: #1e293b;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #fb923c;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --canvas-bg: #0b1220;
+      --grid: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 12px 14px;
+    line-height: 1.4;
+    overflow-x: hidden;
+  }
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tablist {
+    display: inline-flex;
+    gap: 6px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+  }
+  .tablist button[role="tab"] {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.88rem;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tablist button[role="tab"][aria-selected="true"] {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tablist button[role="tab"]:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+  .badge-note {
+    font-size: 0.78rem;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+  }
+  .panel {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .panel[hidden] { display: none; }
+  .controls, .viz-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .section-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .preset-btn {
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ctrl-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.83rem;
+    font-weight: 600;
+  }
+  .ctrl-val {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  @supports not (accent-color: auto) {
+    input[type="range"] {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+    }
+  }
+  .ctrl-hint {
+    font-size: 0.73rem;
+    color: var(--muted);
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .kpi {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .kpi-lbl {
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .kpi-num {
+    font-size: 1.08rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .kpi-sub {
+    font-size: 0.71rem;
+    color: var(--muted);
+  }
+  canvas {
+    width: 100%;
+    height: 395px;
+    display: block;
+    border-radius: 8px;
+    background: var(--canvas-bg);
+    border: 1px solid var(--border);
+  }
+  .insight {
+    margin-top: 8px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--card-alt);
+    font-size: 0.81rem;
+    color: var(--text);
+  }
+  @media (max-width: 820px) {
+    .panel { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="tablist" role="tablist" aria-label="Lecture 4 Part 1 Simulators">
+      <button role="tab" id="tab-ode" aria-selected="true" aria-controls="panel-ode" tabindex="0">
+        1. Birth–Death mRNA Kinetics
+      </button>
+      <button role="tab" id="tab-nb" aria-selected="false" aria-controls="panel-nb" tabindex="-1">
+        2. Negative Binomial vs. Poisson Noise
+      </button>
+    </div>
+    <div class="badge-note">Practice 4 Anchor: <em>S. cerevisiae</em> GSE135568 (30 °C WT → 39 °C, 20 min HS)</div>
+  </div>
+
+  <!-- TAB 1: BIRTH-DEATH ODE -->
+  <section id="panel-ode" class="panel" role="tabpanel" aria-labelledby="tab-ode">
+    <div class="controls">
+      <div class="section-label">GSE135568 Gene Presets</div>
+      <div class="presets" id="ode-presets">
+        <button class="preset-btn active" data-fc="600" data-hl="12" data-t="20">HSP12 (560×)</button>
+        <button class="preset-btn" data-fc="14" data-hl="14" data-t="20">HSP104 (11×)</button>
+        <button class="preset-btn" data-fc="7.5" data-hl="16" data-t="20">SSA1 (6×)</button>
+        <button class="preset-btn" data-fc="0.06" data-hl="8" data-t="20">LEU1 / RP ↓</button>
+        <button class="preset-btn" data-fc="0.06" data-hl="240" data-t="20">Stable Mammalian</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="ode-fc">Synthesis shift (k<sub>syn,HS</sub> / k<sub>syn,WT</sub>)</label>
+          <span class="ctrl-val" id="ode-fc-val">600×</span>
+        </div>
+        <input type="range" id="ode-fc" min="-1.4" max="3.0" step="0.02" value="2.78">
+        <div class="ctrl-hint">Log₁₀ scale: 0.04× (strong repression) → 1,000× (Hsf1/Msn2 burst)</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="ode-hl">mRNA half-life t<sub>1/2</sub> = ln 2 / γ</label>
+          <span class="ctrl-val" id="ode-hl-val">12 min</span>
+        </div>
+        <input type="range" id="ode-hl" min="3" max="240" step="1" value="12">
+        <div class="ctrl-hint">Yeast median: 10–20 min · Mammalian median: 2–8 h</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="ode-t">Harvest time t<sub>sample</sub></label>
+          <span class="ctrl-val" id="ode-t-val">20 min</span>
+        </div>
+        <input type="range" id="ode-t" min="5" max="90" step="1" value="20">
+        <div class="ctrl-hint">GSE135568 harvests cells at exactly t = 20 min after 39 °C shift</div>
+      </div>
+
+      <div class="ctrl-hint" style="border-top:1px solid var(--border); padding-top:8px;">
+        <strong>ODE:</strong> dm/dt = k<sub>syn</sub> − γm &nbsp;⇒&nbsp; m(t) = m<sub>ss</sub> + (m₀ − m<sub>ss</sub>)e<sup>−γt</sup>.<br>
+        Notice how changing <strong>t<sub>1/2</sub></strong> alone governs how fast <em>both</em> induction and repression reach steady state!
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">Observed log₂FC</div>
+          <div class="kpi-num" id="kpi-obs" style="color:var(--accent-2)">+8.69</div>
+          <div class="kpi-sub" id="kpi-obs-fc">411× at t = 20 min</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">True Steady-State</div>
+          <div class="kpi-num" id="kpi-ss">+9.23</div>
+          <div class="kpi-sub" id="kpi-ss-fc">600× as t → ∞</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Decay Rate γ</div>
+          <div class="kpi-num" id="kpi-gamma">0.058</div>
+          <div class="kpi-sub">min⁻¹ (t₁/₂ = ln 2 / γ)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Transition Done</div>
+          <div class="kpi-num" id="kpi-frac" style="color:var(--ok)">68.5%</div>
+          <div class="kpi-sub">1 − exp(−γt)</div>
+        </div>
+      </div>
+      <canvas id="canvas-ode"></canvas>
+      <div class="insight" id="ode-insight"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: NEGATIVE BINOMIAL OVERDISPERSION -->
+  <section id="panel-nb" class="panel" role="tabpanel" aria-labelledby="tab-nb" hidden>
+    <div class="controls">
+      <div class="section-label">GSE135568 Dispersion Presets</div>
+      <div class="presets" id="nb-presets">
+        <button class="preset-btn active" data-mu="5" data-alpha="0.014" data-n="3">YIL100W (μ=5)</button>
+        <button class="preset-btn" data-mu="71" data-alpha="0.014" data-n="3">Crossover (μ=71)</button>
+        <button class="preset-btn" data-mu="7000" data-alpha="0.014" data-n="3">HSP104 (μ=7k)</button>
+        <button class="preset-btn" data-mu="40000" data-alpha="0.014" data-n="3">SSA1 (μ=40k)</button>
+        <button class="preset-btn" data-mu="1000" data-alpha="0.10" data-n="3">Human Cohort (α=0.10)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="nb-mu">Mean count per gene (μ)</label>
+          <span class="ctrl-val" id="nb-mu-val">5</span>
+        </div>
+        <input type="range" id="nb-mu" min="0.7" max="4.7" step="0.02" value="0.70">
+        <div class="ctrl-hint">Log₁₀ scale: 5 reads (shot-noise) → 50,000 reads (high-depth)</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="nb-alpha">Biological dispersion (α)</label>
+          <span class="ctrl-val" id="nb-alpha-val">0.014</span>
+        </div>
+        <input type="range" id="nb-alpha" min="0.001" max="0.150" step="0.001" value="0.014">
+        <div class="ctrl-hint">Yeast WT median α ≈ 0.014 (CV ≈ 12%) · Human tissue α ≈ 0.05–0.15</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="nb-n">Biological replicates per group (n)</label>
+          <span class="ctrl-val" id="nb-n-val">3</span>
+        </div>
+        <input type="range" id="nb-n" min="2" max="12" step="1" value="3">
+        <div class="ctrl-hint">GSE135568 uses n = 3 WT vs. n = 3 HS replicates</div>
+      </div>
+
+      <div class="ctrl-hint" style="border-top:1px solid var(--border); padding-top:8px;">
+        <strong>Gamma–Poisson (NB):</strong> Var(K) = μ + αμ² &nbsp;⇒&nbsp; CV² = 1/μ + α.<br>
+        Once μ &gt; 1/α, doubling sequencing depth barely moves the error bar, while adding biological replicates cuts SE by 1/√n!
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">Fano Factor</div>
+          <div class="kpi-num" id="kpi-fano" style="color:var(--danger)">1.07×</div>
+          <div class="kpi-sub">Var / μ = 1 + αμ</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Total CV / Bio Floor</div>
+          <div class="kpi-num" id="kpi-cv">46.3%</div>
+          <div class="kpi-sub" id="kpi-bio-cv">Bio floor √α = 11.8%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Biological Share</div>
+          <div class="kpi-num" id="kpi-share" style="color:var(--accent)">6.5%</div>
+          <div class="kpi-sub">αμ / (1 + αμ)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">SE Reduction (2×)</div>
+          <div class="kpi-num" id="kpi-gain" style="color:var(--ok)">−29.3%</div>
+          <div class="kpi-sub" id="kpi-depth-gain">vs. 2× depth: −27.4%</div>
+        </div>
+      </div>
+      <canvas id="canvas-nb"></canvas>
+      <div class="insight" id="nb-insight"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  // ---- Dark-mode sync with parent slide deck ----
+  function syncTheme() {
+    try {
+      const p = window.parent && window.parent.document && window.parent.document.documentElement;
+      if (p) {
+        const dt = p.getAttribute('data-theme');
+        if (dt === 'dark' || dt === 'light') {
+          document.documentElement.setAttribute('data-theme', dt);
+          redrawAll();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const p = window.parent && window.parent.document && window.parent.document.documentElement;
+    if (p) {
+      new MutationObserver(syncTheme).observe(p, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+  } catch (_) {}
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // ---- ARIA Tabs with keyboard navigation ----
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+  function activateTab(tab) {
+    tabs.forEach(t => {
+      const sel = t === tab;
+      t.setAttribute('aria-selected', sel ? 'true' : 'false');
+      t.tabIndex = sel ? 0 : -1;
+    });
+    panels.forEach(p => {
+      p.hidden = (p.id !== tab.getAttribute('aria-controls'));
+    });
+    redrawAll();
+  }
+  tabs.forEach((t, idx) => {
+    t.addEventListener('click', () => activateTab(t));
+    t.addEventListener('keydown', e => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); activateTab(next); }
+    });
+  });
+
+  // ---- High-DPI canvas setup ----
+  function prepCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(300, Math.floor(rect.width));
+    const h = Math.max(240, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // ---- TAB 1: BIRTH-DEATH ODE ----
+  const odeFc = document.getElementById('ode-fc');
+  const odeHl = document.getElementById('ode-hl');
+  const odeT  = document.getElementById('ode-t');
+  const odeCanvas = document.getElementById('canvas-ode');
+
+  document.querySelectorAll('#ode-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ode-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      odeFc.value = Math.log10(parseFloat(btn.dataset.fc)).toFixed(2);
+      odeHl.value = btn.dataset.hl;
+      odeT.value  = btn.dataset.t;
+      drawODE();
+    });
+  });
+  [odeFc, odeHl, odeT].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#ode-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawODE();
+  }));
+
+  function fmtFC(v) {
+    if (v >= 100) return Math.round(v) + '×';
+    if (v >= 10)  return v.toFixed(1) + '×';
+    return v.toFixed(2) + '×';
+  }
+
+  function drawODE() {
+    const fc = Math.pow(10, parseFloat(odeFc.value));
+    const hl = parseFloat(odeHl.value);
+    const ts = parseFloat(odeT.value);
+    const gamma = Math.LN2 / hl;
+
+    document.getElementById('ode-fc-val').textContent = fmtFC(fc);
+    document.getElementById('ode-hl-val').textContent = hl >= 120 ? (hl / 60).toFixed(1) + ' h (' + hl + ' min)' : hl + ' min';
+    document.getElementById('ode-t-val').textContent  = ts + ' min';
+
+    const mSample = fc + (1 - fc) * Math.exp(-gamma * ts);
+    const obsLfc = Math.log2(mSample);
+    const ssLfc  = Math.log2(fc);
+    const fracDone = 1 - Math.exp(-gamma * ts);
+
+    document.getElementById('kpi-obs').textContent = (obsLfc >= 0 ? '+' : '') + obsLfc.toFixed(2);
+    document.getElementById('kpi-obs-fc').textContent = fmtFC(mSample) + ' at t = ' + ts + ' min';
+    document.getElementById('kpi-ss').textContent = (ssLfc >= 0 ? '+' : '') + ssLfc.toFixed(2);
+    document.getElementById('kpi-ss-fc').textContent = fmtFC(fc) + ' as t → ∞';
+    document.getElementById('kpi-gamma').textContent = gamma.toFixed(3);
+    document.getElementById('kpi-frac').textContent = (fracDone * 100).toFixed(1) + '%';
+
+    const ins = document.getElementById('ode-insight');
+    if (fc < 1 && fracDone < 0.25) {
+      ins.innerHTML = '<strong>Kinetic lag trap!</strong> Transcription dropped to ' + fmtFC(fc) + ', yet because t<sub>1/2</sub> = ' + hl + ' min, only <strong>' + (fracDone*100).toFixed(1) + '%</strong> of the transition completes by ' + ts + ' min (observed log₂FC = <strong>' + obsLfc.toFixed(2) + '</strong>). Stable mRNAs look falsely unchanged in acute shock assays!';
+    } else if (fc > 50) {
+      ins.innerHTML = '<strong>Rapid chaperone surge:</strong> Even though only <strong>' + (fracDone*100).toFixed(0) + '%</strong> of the new steady state is reached at ' + ts + ' min, a ' + fmtFC(fc) + ' transcriptional burst already produces an enormous <strong>+' + obsLfc.toFixed(2) + ' log₂FC</strong> (' + fmtFC(mSample) + ')—matching yeast <em>HSP12/HSP26/SSA4</em> in GSE135568!';
+    } else {
+      ins.innerHTML = '<strong>Alon Response-Time Theorem:</strong> Half-time to the new steady state is strictly t<sub>1/2</sub> = ln 2 / γ = <strong>' + hl + ' min</strong>, independent of k<sub>syn</sub>. Fast yeast turnover (8–20 min) lets both repressed (<em>LEU1</em>) and induced (<em>HSP104/SSA1</em>) genes remodel within 20 min.';
+    }
+
+    if (document.getElementById('panel-ode').hidden) return;
+    const { ctx, w, h } = prepCanvas(odeCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), accent2 = cssVar('--accent-2'), ok = cssVar('--ok');
+
+    ctx.clearRect(0, 0, w, h);
+    const pad = { l: 60, r: 26, t: 28, b: 44 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+
+    const tMax = Math.max(90, ts + 10);
+    const yMin = Math.min(-0.6, ssLfc - 0.8, obsLfc - 0.8);
+    const yMax = Math.max(0.6, ssLfc + 0.8, obsLfc + 0.8);
+
+    const xOf = t => pad.l + (t / tMax) * pw;
+    const yOf = v => pad.t + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+    // Gridlines
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    const ySpan = yMax - yMin;
+    const yStep = ySpan > 10 ? 2 : (ySpan > 4 ? 1 : 0.5);
+    const yStart = Math.ceil(yMin / yStep) * yStep;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillStyle = muted;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let v = yStart; v <= yMax + 1e-6; v += yStep) {
+      const y = yOf(v);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.fillText((v > 0 ? '+' : '') + v.toFixed(yStep < 1 ? 1 : 0), pad.l - 8, y);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let t = 0; t <= tMax; t += 15) {
+      const x = xOf(t);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+      ctx.fillText(t + 'm', x, h - pad.b + 6);
+    }
+
+    // Baseline log2FC = 0
+    const y0 = yOf(0);
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(w - pad.r, y0); ctx.stroke();
+
+    // Steady-state dashed line
+    const ySS = yOf(ssLfc);
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = ok;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(pad.l, ySS); ctx.lineTo(w - pad.r, ySS); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = ok;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = ssLfc >= 0 ? 'bottom' : 'top';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.fillText('Steady-state target (' + (ssLfc >= 0 ? '+' : '') + ssLfc.toFixed(2) + ')', w - pad.r - 4, ySS + (ssLfc >= 0 ? -4 : 4));
+
+    // Shaded window [0, ts]
+    ctx.fillStyle = 'rgba(234, 88, 12, 0.08)';
+    ctx.fillRect(pad.l, pad.t, xOf(ts) - pad.l, ph);
+
+    // Harvest line at ts
+    const xS = xOf(ts);
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = accent2;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(xS, pad.t); ctx.lineTo(xS, h - pad.b); ctx.stroke();
+    ctx.restore();
+
+    // ODE curve
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i <= 240; i++) {
+      const t = (i / 240) * tMax;
+      const m = fc + (1 - fc) * Math.exp(-gamma * t);
+      const x = xOf(t), y = yOf(Math.log2(m));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Half-response marker t1/2
+    if (hl <= tMax) {
+      const mHalf = fc + (1 - fc) * 0.5;
+      const xH = xOf(hl), yH = yOf(Math.log2(mHalf));
+      ctx.fillStyle = accent;
+      ctx.beginPath(); ctx.arc(xH, yH, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 10.5px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('t₁/₂ = ' + hl + 'm', Math.min(w - pad.r - 62, xH + 7), yH + (fc >= 1 ? 10 : -10));
+    }
+
+    // Sampled dot
+    const yS = yOf(obsLfc);
+    ctx.fillStyle = accent2;
+    ctx.beginPath(); ctx.arc(xS, yS, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = accent2;
+    ctx.font = 'bold 11.5px system-ui, sans-serif';
+    ctx.textAlign = ts > tMax * 0.72 ? 'right' : 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('t = ' + ts + 'm: ' + (obsLfc >= 0 ? '+' : '') + obsLfc.toFixed(2) + ' log₂FC', xS + (ts > tMax * 0.72 ? -9 : 9), Math.max(pad.t + 16, yS - 8));
+
+    // Axis titles
+    ctx.fillStyle = textCol;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Time after Temperature Shift (minutes)', pad.l + pw / 2, h - 6);
+    ctx.save();
+    ctx.translate(16, pad.t + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = 'top';
+    ctx.fillText('mRNA log₂ Fold Change  log₂(m(t) / m₀)', 0, 0);
+    ctx.restore();
+  }
+
+  // ---- TAB 2: NEGATIVE BINOMIAL VS POISSON ----
+  const nbMu    = document.getElementById('nb-mu');
+  const nbAlpha = document.getElementById('nb-alpha');
+  const nbN     = document.getElementById('nb-n');
+  const nbCanvas = document.getElementById('canvas-nb');
+
+  document.querySelectorAll('#nb-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#nb-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      nbMu.value    = Math.log10(parseFloat(btn.dataset.mu)).toFixed(2);
+      nbAlpha.value = btn.dataset.alpha;
+      nbN.value     = btn.dataset.n;
+      drawNB();
+    });
+  });
+  [nbMu, nbAlpha, nbN].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#nb-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawNB();
+  }));
+
+  function logGamma(z) {
+    // Lanczos approximation
+    const g = 7;
+    const p = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+      771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+    z -= 1;
+    let x = p[0];
+    for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
+    const t = z + g + 0.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  }
+
+  function poisPmf(k, mu) {
+    return Math.exp(k * Math.log(mu) - mu - logGamma(k + 1));
+  }
+  function nbPmf(k, mu, alpha) {
+    const r = 1 / alpha;
+    const p = r / (r + mu);
+    return Math.exp(logGamma(k + r) - logGamma(r) - logGamma(k + 1) + r * Math.log(p) + k * Math.log(1 - p));
+  }
+  function gaussPdf(x, mu, sd) {
+    const z = (x - mu) / sd;
+    return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+  }
+
+  function drawNB() {
+    const mu = Math.round(Math.pow(10, parseFloat(nbMu.value)));
+    const alpha = parseFloat(nbAlpha.value);
+    const n = parseInt(nbN.value, 10);
+
+    document.getElementById('nb-mu-val').textContent = mu.toLocaleString();
+    document.getElementById('nb-alpha-val').textContent = alpha.toFixed(3);
+    document.getElementById('nb-n-val').textContent = n + ' reps';
+
+    const varPois = mu;
+    const varNB   = mu + alpha * mu * mu;
+    const fano    = 1 + alpha * mu;
+    const cvTot   = Math.sqrt(1 / mu + alpha);
+    const cvBio   = Math.sqrt(alpha);
+    const bioShare = (alpha * mu) / (1 + alpha * mu);
+
+    const seBase  = Math.sqrt((1 / mu + alpha) / n) / Math.LN2;
+    const se2Depth = Math.sqrt((1 / (2 * mu) + alpha) / n) / Math.LN2;
+    const se2Reps  = Math.sqrt((1 / mu + alpha) / (2 * n)) / Math.LN2;
+    const depthRed = (1 - se2Depth / seBase) * 100;
+    const repRed   = (1 - se2Reps / seBase) * 100;
+
+    document.getElementById('kpi-fano').textContent = fano >= 100 ? Math.round(fano) + '×' : fano.toFixed(2) + '×';
+    document.getElementById('kpi-cv').textContent = (cvTot * 100).toFixed(1) + '%';
+    document.getElementById('kpi-bio-cv').textContent = 'Bio floor √α = ' + (cvBio * 100).toFixed(1) + '%';
+    document.getElementById('kpi-share').textContent = (bioShare * 100).toFixed(1) + '%';
+    document.getElementById('kpi-gain').textContent = '−' + repRed.toFixed(1) + '%';
+    document.getElementById('kpi-depth-gain').textContent = 'vs. 2× depth: −' + depthRed.toFixed(1) + '%';
+
+    const ins = document.getElementById('nb-insight');
+    if (bioShare < 0.35) {
+      ins.innerHTML = '<strong>Shot-noise regime (μ &lt; 1/α = ' + Math.round(1/alpha) + '):</strong> Poisson counting noise accounts for <strong>' + ((1-bioShare)*100).toFixed(0) + '%</strong> of total variance. Both deeper sequencing (−' + depthRed.toFixed(1) + '% SE) and more replicates help; PyDESeq2 shrinks noisy raw fold changes here (e.g., <em>YIL100W</em>).';
+    } else {
+      ins.innerHTML = '<strong>Biological-variance regime (μ &gt; 1/α = ' + Math.round(1/alpha) + '):</strong> <strong>' + (bioShare*100).toFixed(1) + '%</strong> of variance is irreducible biological dispersion (Fano = <strong>' + (fano >= 100 ? Math.round(fano) : fano.toFixed(1)) + '×</strong>). Doubling sequencing depth cuts SE by only <strong>' + depthRed.toFixed(1) + '%</strong>, whereas doubling biological replicates cuts SE by <strong>' + repRed.toFixed(1) + '%</strong>!';
+    }
+
+    if (document.getElementById('panel-nb').hidden) return;
+    const { ctx, w, h } = prepCanvas(nbCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), danger = cssVar('--danger'), ok = cssVar('--ok'), accent2 = cssVar('--accent-2');
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Split canvas: left 60% = Distribution (Poisson vs NB), right 40% = SE bar comparison
+    const splitX = Math.floor(w * 0.61);
+
+    // ---- LEFT PANEL: DISTRIBUTION ----
+    const padL = { l: 46, r: 18, t: 30, b: 44 };
+    const lw = splitX - padL.l - padL.r;
+    const lh = h - padL.t - padL.b;
+
+    const sdNB = Math.sqrt(varNB);
+    const sdPois = Math.sqrt(varPois);
+    const xMin = Math.max(0, Math.floor(mu - 3.6 * sdNB));
+    const xMax = Math.ceil(mu + 3.8 * sdNB);
+
+    const pts = 180;
+    const xs = [], yP = [], yN = [];
+    let yPeak = 0;
+    const discrete = (mu <= 120 && (xMax - xMin) <= 220);
+
+    if (discrete) {
+      for (let k = xMin; k <= xMax; k++) {
+        const vp = poisPmf(k, mu);
+        const vn = nbPmf(k, mu, alpha);
+        xs.push(k); yP.push(vp); yN.push(vn);
+        yPeak = Math.max(yPeak, vp, vn);
+      }
+    } else {
+      for (let i = 0; i <= pts; i++) {
+        const x = xMin + (i / pts) * (xMax - xMin);
+        const vp = gaussPdf(x, mu, sdPois);
+        const vn = gaussPdf(x, mu, sdNB);
+        xs.push(x); yP.push(vp); yN.push(vn);
+        yPeak = Math.max(yPeak, vp, vn);
+      }
+    }
+
+    const lxOf = x => padL.l + ((x - xMin) / Math.max(1, xMax - xMin)) * lw;
+    const lyOf = y => padL.t + (1 - y / (yPeak * 1.12)) * lh;
+
+    // Grid & ticks
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const x = padL.l + (i / 4) * lw;
+      const xv = xMin + (i / 4) * (xMax - xMin);
+      ctx.beginPath(); ctx.moveTo(x, padL.t); ctx.lineTo(x, h - padL.b); ctx.stroke();
+      ctx.fillStyle = muted;
+      ctx.font = '10.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(xv >= 1000 ? (xv/1000).toFixed(1)+'k' : Math.round(xv).toString(), x, h - padL.b + 6);
+    }
+
+    // Fill NB
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(lxOf(xs[0]), h - padL.b);
+    for (let i = 0; i < xs.length; i++) ctx.lineTo(lxOf(xs[i]), lyOf(yN[i]));
+    ctx.lineTo(lxOf(xs[xs.length - 1]), h - padL.b);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fill Poisson
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(lxOf(xs[0]), h - padL.b);
+    for (let i = 0; i < xs.length; i++) ctx.lineTo(lxOf(xs[i]), lyOf(yP[i]));
+    ctx.lineTo(lxOf(xs[xs.length - 1]), h - padL.b);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stroke Poisson
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = 0; i < xs.length; i++) {
+      const px = lxOf(xs[i]), py = lyOf(yP[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Stroke NB
+    ctx.strokeStyle = danger;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i < xs.length; i++) {
+      const px = lxOf(xs[i]), py = lyOf(yN[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Axes & title
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(padL.l, padL.t); ctx.lineTo(padL.l, h - padL.b); ctx.lineTo(splitX - padL.r, h - padL.b);
+    ctx.stroke();
+
+    ctx.fillStyle = textCol;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Count Distribution: Poisson vs. Negative Binomial', padL.l + lw / 2, 8);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Observed Gene Count K', padL.l + lw / 2, h - 6);
+
+    // Compact legend top-right of left plot
+    ctx.font = 'bold 10.5px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = accent;
+    ctx.fillText('— Poisson (Var = μ)', splitX - padL.r - 4, padL.t + 6);
+    ctx.fillStyle = danger;
+    ctx.fillText('— Neg. Binomial (Var = μ + αμ²)', splitX - padL.r - 4, padL.t + 22);
+
+    // ---- RIGHT PANEL: REPLICATES VS DEPTH SE BAR CHART ----
+    const padR = { l: splitX + 34, r: 18, t: 38, b: 48 };
+    const rw = w - padR.l - padR.r;
+    const rh = h - padR.t - padR.b;
+
+    const bars = [
+      { label: 'Current\n(n=' + n + ', 1×)', val: seBase, col: muted },
+      { label: '2× Depth\n(n=' + n + ', 2×μ)', val: se2Depth, col: accent2 },
+      { label: '2× Reps\n(n=' + (2*n) + ', 1×μ)', val: se2Reps, col: ok },
+    ];
+    const maxSE = seBase * 1.22;
+
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const y = padR.t + (1 - i / 3) * rh;
+      ctx.beginPath(); ctx.moveTo(padR.l, y); ctx.lineTo(w - padR.r, y); ctx.stroke();
+    }
+
+    const bw = Math.min(62, rw / 4.2);
+    const gap = (rw - bw * 3) / 4;
+    bars.forEach((b, idx) => {
+      const bx = padR.l + gap + idx * (bw + gap);
+      const bh = (b.val / maxSE) * rh;
+      const by = h - padR.b - bh;
+      ctx.fillStyle = b.col;
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = textCol;
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(b.val.toFixed(3), bx + bw / 2, by - 4);
+
+      const lines = b.label.split('\n');
+      ctx.fillStyle = muted;
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textBaseline = 'top';
+      lines.forEach((ln, li) => ctx.fillText(ln, bx + bw / 2, h - padR.b + 6 + li * 13));
+    });
+
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(padR.l, padR.t); ctx.lineTo(padR.l, h - padR.b); ctx.lineTo(w - padR.r, h - padR.b);
+    ctx.stroke();
+
+    ctx.fillStyle = textCol;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('SE of Mean log₂ Expression', padR.l + rw / 2, 8);
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.fillStyle = muted;
+    ctx.fillText('(Lower = higher statistical power)', padR.l + rw / 2, 23);
+  }
+
+  function redrawAll() {
+    drawODE();
+    drawNB();
+  }
+  window.addEventListener('resize', redrawAll);
+  syncTheme();
+  redrawAll();
+})();
+</script>
+</body>
+</html>
+

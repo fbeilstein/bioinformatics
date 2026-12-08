@@ -17,7 +17,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_03_genetic_polymorphism.ipynb)
      
 **4. Transcribing the Message (Bulk RNA-Seq Quantification)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_04_transcribing_the_message.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_04_transcribing_the_message.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_04_bulk_RNA_sequence_quantification.ipynb)
      
 **5. Cellular Individuality (Single-Cell Droplet Microfluidics)**
