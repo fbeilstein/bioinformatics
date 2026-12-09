@@ -21,7 +21,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_04_bulk_RNA_sequence_quantification.ipynb)
      
 **5. Cellular Individuality (Single-Cell Droplet Microfluidics)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_05_cellular_individuality.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_05_cellular_individuality.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_05_single_cell_microfluidics.ipynb)
      
 **6. Cellular State Spaces (Manifolds & Differentiation)**
