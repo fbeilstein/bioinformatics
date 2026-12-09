@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 5 Part 1 Lab — Single-Cell Bursting Sparsity &amp; Apoptotic MT- Leakage</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --card-alt: #f1f5f9;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-2: #ea580c;
+    --danger: #dc2626;
+    --ok: #16a34a;
+    --purple: #7c3aed;
+    --canvas-bg: #ffffff;
+    --grid: #e2e8f0;
+  }
+  html[data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-alt: #0f172a;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #fb923c;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --purple: #c084fc;
+    --canvas-bg: #0b1220;
+    --grid: #1e293b;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #fb923c;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --purple: #c084fc;
+      --canvas-bg: #0b1220;
+      --grid: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 12px;
+    line-height: 1.38;
+    overflow-x: hidden;
+  }
+  .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tablist {
+    display: inline-flex;
+    gap: 5px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .tablist button[role="tab"] {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.84rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tablist button[role="tab"][aria-selected="true"] {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tablist button[role="tab"]:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+  .badge-note {
+    font-size: 0.74rem;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+  }
+  .panel {
+    display: grid;
+    grid-template-columns: 278px 1fr;
+    gap: 10px;
+    align-items: start;
+  }
+  .panel[hidden] { display: none; }
+  .controls, .viz-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .section-label {
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .preset-btn {
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ctrl-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.79rem;
+    font-weight: 600;
+  }
+  .ctrl-val {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  @supports not (accent-color: auto) {
+    input[type="range"] {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+    }
+  }
+  .ctrl-hint {
+    font-size: 0.70rem;
+    color: var(--muted);
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+  .kpi {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .kpi-lbl {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .kpi-num {
+    font-size: 1.0rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    margin-top: 1px;
+  }
+  .kpi-sub {
+    font-size: 0.67rem;
+    color: var(--muted);
+  }
+  canvas {
+    width: 100%;
+    height: 292px;
+    display: block;
+    border-radius: 8px;
+    background: var(--canvas-bg);
+    border: 1px solid var(--border);
+  }
+  .insight {
+    margin-top: 7px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--card-alt);
+    font-size: 0.77rem;
+    color: var(--text);
+  }
+  @media (max-width: 720px) {
+    .panel { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="tablist" role="tablist" aria-label="Lecture 5 Part 1 Simulators">
+      <button role="tab" id="tab-zero" aria-selected="true" aria-controls="panel-zero" tabindex="0">
+        1. Bursting &amp; 97% Zero Origins
+      </button>
+      <button role="tab" id="tab-mt" aria-selected="false" aria-controls="panel-mt" tabindex="-1">
+        2. Apoptotic MT- Leakage &amp; Organ MAD
+      </button>
+    </div>
+    <div class="badge-note">Practice 5 Anchor: 10x Human PBMC3k (2,700 cells · 97.4% zeros · 2.03% med MT-)</div>
+  </div>
+
+  <!-- TAB 1: BURSTING & ZERO ORIGINS -->
+  <section id="panel-zero" class="panel" role="tabpanel" aria-labelledby="tab-zero">
+    <div class="controls">
+      <div class="section-label">PBMC3k Gene Archetypes</div>
+      <div class="presets" id="z-presets">
+        <button class="preset-btn active" data-mon="40" data-pi="12" data-b="4.0" data-q="15">MS4A1 (B cell)</button>
+        <button class="preset-btn" data-mon="120" data-pi="20" data-b="5.0" data-q="15">LYZ (Monocyte)</button>
+        <button class="preset-btn" data-mon="3.5" data-pi="45" data-b="1.5" data-q="15">CD4 (Low-copy)</button>
+        <button class="preset-btn" data-mon="60" data-pi="100" data-b="0.4" data-q="15">RPL13 (Ubiq.)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="z-mon">True mRNAs in ON lineage (m<sub>ON</sub>)</label>
+          <span class="ctrl-val" id="z-mon-val">40</span>
+        </div>
+        <input type="range" id="z-mon" min="0.2" max="2.5" step="0.02" value="1.60">
+        <div class="ctrl-hint">Log₁₀ scale: 1.6 copies (surface receptor) → 316 copies (ribosomal)</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="z-pi">Cells expressing lineage (π<sub>ON</sub>)</label>
+          <span class="ctrl-val" id="z-pi-val">12%</span>
+        </div>
+        <input type="range" id="z-pi" min="5" max="100" step="1" value="12">
+        <div class="ctrl-hint">Heterochromatin silences gene in (100 − π<sub>ON</sub>)% of cells</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="z-b">Transcriptional burst size (b)</label>
+          <span class="ctrl-val" id="z-b-val">4.0</span>
+        </div>
+        <input type="range" id="z-b" min="0.0" max="12.0" step="0.2" value="4.0">
+        <div class="ctrl-hint">b = 0 ⇒ pure Poisson · b &gt; 1 ⇒ super-Poisson NB bursting</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="z-q">In-droplet RT capture efficiency (q)</label>
+          <span class="ctrl-val" id="z-q-val">15%</span>
+        </div>
+        <input type="range" id="z-q" min="5" max="40" step="1" value="15">
+        <div class="ctrl-hint">10x Chromium typical capture q ≈ 10–20% per mRNA molecule</div>
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">Observed Zero %</div>
+          <div class="kpi-num" id="zk-tot" style="color:var(--accent-2)">89.6%</div>
+          <div class="kpi-sub" id="zk-mu">Pop. mean μ = 0.72 UMI</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">1. Lineage Silence</div>
+          <div class="kpi-num" id="zk-sil" style="color:var(--purple)">88.0%</div>
+          <div class="kpi-sub">Epigenetic OFF cells</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">2. Burst Excess</div>
+          <div class="kpi-num" id="zk-bur" style="color:var(--danger)">1.6%</div>
+          <div class="kpi-sub">NB − Poisson in ON cells</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">3. RT Dropout</div>
+          <div class="kpi-num" id="zk-rt" style="color:var(--accent)">0.0%</div>
+          <div class="kpi-sub">Binomial/Poisson thinning</div>
+        </div>
+      </div>
+      <canvas id="canvas-zero"></canvas>
+      <div class="insight" id="z-insight"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: APOPTOTIC LEAKAGE & ORGAN MAD -->
+  <section id="panel-mt" class="panel" role="tabpanel" aria-labelledby="tab-mt" hidden>
+    <div class="controls">
+      <div class="section-label">Organ &amp; Pathology Presets</div>
+      <div class="presets" id="m-presets">
+        <button class="preset-btn active" data-f0="2.03" data-leak="55">PBMC3k 3-MAD</button>
+        <button class="preset-btn" data-f0="2.03" data-leak="98">PBMC Husk (50%)</button>
+        <button class="preset-btn" data-f0="6.0" data-leak="0">Intact Liver (6%)</button>
+        <button class="preset-btn" data-f0="10.0" data-leak="0">Intact Kidney (10%)</button>
+        <button class="preset-btn" data-f0="18.0" data-leak="0">Intact Heart (18%)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="m-f0">Intact tissue baseline MT-% (f₀)</label>
+          <span class="ctrl-val" id="m-f0-val">2.03%</span>
+        </div>
+        <input type="range" id="m-f0" min="1.0" max="25.0" step="0.1" value="2.03">
+        <div class="ctrl-hint">PBMC3k median = 2.03% · Liver ≈ 6% · Kidney ≈ 10% · Heart ≈ 15–25%</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="m-leak">Cytoplasmic mRNA leaked (L)</label>
+          <span class="ctrl-val" id="m-leak-val">55%</span>
+        </div>
+        <input type="range" id="m-leak" min="0" max="99" step="1" value="55">
+        <div class="ctrl-hint">Small soluble mRNAs (r ≈ 15 nm) diffuse out 50× faster than 0.75 μm mitochondria</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="m-mad">Tissue scaled MAD (1.4826 × MAD)</label>
+          <span class="ctrl-val" id="m-mad-val">0.80%</span>
+        </div>
+        <input type="range" id="m-mad" min="0.3" max="4.0" step="0.1" value="0.80">
+        <div class="ctrl-hint">PBMC3k exact scaled MAD = 0.80% ⇒ 3-MAD cutoff = 4.43%</div>
+      </div>
+
+      <div class="ctrl-hint" style="border-top:1px solid var(--border); padding-top:6px;">
+        <strong>Mass Balance:</strong> f<sub>MT</sub>(L) = f₀ / [f₀ + (1 − f₀)(1 − L)].<br>
+        Stokes–Einstein: D<sub>mRNA</sub> / D<sub>mito</sub> = r<sub>mito</sub> / r<sub>mRNA</sub> ≈ <strong>50×</strong> (plus cytoskeletal trapping!).
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">Observed MT-%</div>
+          <div class="kpi-num" id="mk-obs" style="color:var(--danger)">4.41%</div>
+          <div class="kpi-sub" id="mk-ratio">2.2× above intact f₀</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Dynamic 3-MAD</div>
+          <div class="kpi-num" id="mk-mad" style="color:var(--ok)">4.43%</div>
+          <div class="kpi-sub" id="mk-mad-verdict">PASS (adaptive)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Fixed 5% Rule</div>
+          <div class="kpi-num" id="mk-fix">5.00%</div>
+          <div class="kpi-sub" id="mk-fix-verdict">PASS</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Cytoplasm Kept</div>
+          <div class="kpi-num" id="mk-kept" style="color:var(--accent)">45%</div>
+          <div class="kpi-sub">1 − L remaining</div>
+        </div>
+      </div>
+      <canvas id="canvas-mt"></canvas>
+      <div class="insight" id="m-insight"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  function syncTheme() {
+    try {
+      const p = window.parent && window.parent.document && window.parent.document.documentElement;
+      if (p) {
+        const dt = p.getAttribute('data-theme');
+        if (dt === 'dark' || dt === 'light') {
+          document.documentElement.setAttribute('data-theme', dt);
+          redrawAll();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const p = window.parent && window.parent.document && window.parent.document.documentElement;
+    if (p) new MutationObserver(syncTheme).observe(p, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (_) {}
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  function activateTab(tab) {
+    tabs.forEach(t => {
+      const sel = t === tab;
+      t.setAttribute('aria-selected', sel ? 'true' : 'false');
+      t.tabIndex = sel ? 0 : -1;
+    });
+    panels.forEach(p => { p.hidden = (p.id !== tab.getAttribute('aria-controls')); });
+    redrawAll();
+  }
+  tabs.forEach((t, idx) => {
+    t.addEventListener('click', () => activateTab(t));
+    t.addEventListener('keydown', e => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); activateTab(next); }
+    });
+  });
+
+  function prepCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(280, Math.floor(rect.width));
+    const h = Math.max(220, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // ---- TAB 1: ZERO ORIGINS ----
+  const zMon = document.getElementById('z-mon');
+  const zPi  = document.getElementById('z-pi');
+  const zB   = document.getElementById('z-b');
+  const zQ   = document.getElementById('z-q');
+  const zCanvas = document.getElementById('canvas-zero');
+
+  document.querySelectorAll('#z-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#z-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      zMon.value = Math.log10(parseFloat(btn.dataset.mon)).toFixed(2);
+      zPi.value  = btn.dataset.pi;
+      zB.value   = btn.dataset.b;
+      zQ.value   = btn.dataset.q;
+      drawZero();
+    });
+  });
+  [zMon, zPi, zB, zQ].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#z-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawZero();
+  }));
+
+  function nbZero(mu, bEff) {
+    if (bEff <= 1e-4) return Math.exp(-mu);
+    // NB with Fano = 1 + bEff => variance = mu + (bEff/mu)*mu^2 => alpha = bEff / mu => r = mu / bEff
+    const r = mu / bEff;
+    return Math.pow(1 + bEff, -r);
+  }
+
+  function drawZero() {
+    const mOn = Math.pow(10, parseFloat(zMon.value));
+    const pi  = parseFloat(zPi.value) / 100;
+    const b   = parseFloat(zB.value);
+    const q   = parseFloat(zQ.value) / 100;
+
+    document.getElementById('z-mon-val').textContent = mOn >= 10 ? Math.round(mOn) + ' mRNAs' : mOn.toFixed(1) + ' mRNAs';
+    document.getElementById('z-pi-val').textContent  = Math.round(pi * 100) + '%';
+    document.getElementById('z-b-val').textContent   = b.toFixed(1);
+    document.getElementById('z-q-val').textContent   = Math.round(q * 100) + '%';
+
+    const muOn  = mOn * q;
+    const muPop = pi * muOn;
+    const bEff  = b * q; // binomial thinning scales burst size by q
+
+    const pSil = 1 - pi;
+    const pPoisInOn = Math.exp(-muOn);
+    const pNbInOn   = nbZero(muOn, bEff);
+
+    const zSil = pSil;
+    const zRT  = pi * pPoisInOn;
+    const zBur = Math.max(0, pi * (pNbInOn - pPoisInOn));
+    const zTot = zSil + zRT + zBur;
+
+    document.getElementById('zk-tot').textContent = (zTot * 100).toFixed(1) + '%';
+    document.getElementById('zk-mu').textContent  = 'Pop. mean μ = ' + (muPop < 1 ? muPop.toFixed(2) : muPop.toFixed(1)) + ' UMI';
+    document.getElementById('zk-sil').textContent = (zSil * 100).toFixed(1) + '%';
+    document.getElementById('zk-bur').textContent = (zBur * 100).toFixed(1) + '%';
+    document.getElementById('zk-rt').textContent  = (zRT * 100).toFixed(1) + '%';
+
+    const ins = document.getElementById('z-insight');
+    if (zSil > 0.5) {
+      ins.innerHTML = '<strong>Lineage-marker regime:</strong> Even though ON cells carry <strong>' + Math.round(mOn) + ' mRNAs</strong>, <strong>' + (zSil*100).toFixed(0) + '%</strong> of cells keep this locus locked in heterochromatin—lifting observed zeros far above pure Poisson (' + (Math.exp(-muPop)*100).toFixed(1) + '%)!';
+    } else if (zRT > 0.25) {
+      ins.innerHTML = '<strong>Technical RT dropout regime (μ<sub>ON</sub> = ' + muOn.toFixed(2) + '):</strong> Because only ' + Math.round(q*100) + '% of mRNAs are captured, Poisson thinning creates <strong>' + (zRT*100).toFixed(1) + '%</strong> false zeros—explaining why <em>CD4</em> mRNA often drops out while surface CD4 protein stays bright (CITE-seq)!';
+    } else {
+      ins.innerHTML = '<strong>Ubiquitous high-copy regime:</strong> With π<sub>ON</sub> = ' + Math.round(pi*100) + '% and μ = ' + muPop.toFixed(1) + ' UMIs, zeros collapse to <strong>' + (zTot*100).toFixed(1) + '%</strong> (like housekeeping <em>RPL13</em> and <em>B2M</em>).';
+    }
+
+    if (document.getElementById('panel-zero').hidden) return;
+    const { ctx, w, h } = prepCanvas(zCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), accent2 = cssVar('--accent-2'), danger = cssVar('--danger'), purple = cssVar('--purple');
+
+    ctx.clearRect(0, 0, w, h);
+    const splitX = Math.floor(w * 0.65);
+
+    // LEFT: Zero fraction vs mean UMI (log10)
+    const pad = { l: 46, r: 16, t: 26, b: 38 };
+    const pw = splitX - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const logMin = -2.5, logMax = 1.6;
+    const xOf = m => pad.l + ((Math.log10(Math.max(1e-3, m)) - logMin) / (logMax - logMin)) * pw;
+    const yOf = p => pad.t + (1 - p) * ph;
+
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1.0].forEach(p => {
+      const y = yOf(p);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(splitX - pad.r, y); ctx.stroke();
+      ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(Math.round(p*100) + '%', pad.l - 6, y);
+    });
+    [-2, -1, 0, 1].forEach(e => {
+      const x = xOf(Math.pow(10, e));
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+      ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(e < 0 ? '0.' + '0'.repeat(-e-1) + '1' : Math.pow(10, e).toString(), x, h - pad.b + 5);
+    });
+
+    // Poisson reference curve
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const lm = logMin + (i / 140) * (logMax - logMin);
+      const m = Math.pow(10, lm);
+      const x = xOf(m), y = yOf(Math.exp(-m));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Current gene curve (varying mOn while holding pi, b, q fixed)
+    ctx.strokeStyle = accent2; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const lm = logMin + (i / 140) * (logMax - logMin);
+      const mPop = Math.pow(10, lm);
+      const mOnC = mPop / pi;
+      const p0 = (1 - pi) + pi * nbZero(mOnC, bEff);
+      const x = xOf(mPop), y = yOf(p0);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Current point
+    const cx = xOf(Math.min(Math.pow(10, logMax), Math.max(Math.pow(10, logMin), muPop)));
+    const cy = yOf(zTot);
+    ctx.fillStyle = danger;
+    ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(splitX - pad.r, h - pad.b); ctx.stroke();
+
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('Zero Fraction vs. Mean UMI (log₁₀ μ)', pad.l + pw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('Population Mean UMI Count (μ)', pad.l + pw/2, h - 4);
+
+    ctx.font = 'bold 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = accent;  ctx.fillText('--- Poisson e⁻ᵘ', pad.l + 6, h - pad.b - 30);
+    ctx.fillStyle = accent2; ctx.fillText('— NB + Lineage OFF', pad.l + 6, h - pad.b - 16);
+
+    // RIGHT: Stacked zero-origin bar
+    const rx = splitX + 26, rw = w - rx - 16;
+    const by0 = pad.t + 16, bh = h - pad.b - by0;
+    const barW = Math.min(64, rw * 0.42);
+    const bx = rx + 10;
+
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('Origin of Zeros', rx + rw/2, 6);
+
+    const segs = [
+      { label: 'Non-zero', val: Math.max(0, 1 - zTot), col: cssVar('--ok') },
+      { label: 'RT Dropout', val: zRT, col: accent },
+      { label: 'Bursting', val: zBur, col: danger },
+      { label: 'Silenced', val: zSil, col: purple },
+    ];
+    let curY = by0 + bh;
+    segs.forEach((s, idx) => {
+      const sh = s.val * bh;
+      curY -= sh;
+      ctx.fillStyle = s.col;
+      ctx.fillRect(bx, curY, barW, sh);
+      // Legend on right
+      const ly = by0 + 18 + (3 - idx) * 44;
+      ctx.fillStyle = s.col;
+      ctx.fillRect(bx + barW + 12, ly, 10, 10);
+      ctx.fillStyle = textCol; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(s.label, bx + barW + 26, ly - 1);
+      ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif';
+      ctx.fillText((s.val * 100).toFixed(1) + '%', bx + barW + 26, ly + 12);
+    });
+    ctx.strokeStyle = muted; ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by0, barW, bh);
+  }
+
+  // ---- TAB 2: APOPTOTIC LEAKAGE ----
+  const mF0   = document.getElementById('m-f0');
+  const mLeak = document.getElementById('m-leak');
+  const mMad  = document.getElementById('m-mad');
+  const mCanvas = document.getElementById('canvas-mt');
+
+  document.querySelectorAll('#m-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#m-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mF0.value   = btn.dataset.f0;
+      mLeak.value = btn.dataset.leak;
+      drawMT();
+    });
+  });
+  [mF0, mLeak, mMad].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#m-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawMT();
+  }));
+
+  function drawMT() {
+    const f0 = parseFloat(mF0.value) / 100;
+    const L  = parseFloat(mLeak.value) / 100;
+    const mad = parseFloat(mMad.value);
+
+    document.getElementById('m-f0-val').textContent   = (f0 * 100).toFixed(2) + '%';
+    document.getElementById('m-leak-val').textContent = Math.round(L * 100) + '%';
+    document.getElementById('m-mad-val').textContent  = mad.toFixed(2) + '%';
+
+    const obs = (f0 / (f0 + (1 - f0) * (1 - L))) * 100;
+    const cutMad = f0 * 100 + 3 * mad;
+    const passMad = obs <= cutMad;
+    const passFix = obs <= 5.0;
+
+    document.getElementById('mk-obs').textContent = obs.toFixed(2) + '%';
+    document.getElementById('mk-ratio').textContent = (obs / (f0 * 100)).toFixed(1) + '× intact f₀';
+    document.getElementById('mk-mad').textContent = cutMad.toFixed(2) + '%';
+    document.getElementById('mk-mad-verdict').textContent = passMad ? 'KEEP (within 3 MAD)' : 'DROP (apoptotic outlier)';
+    document.getElementById('mk-mad').style.color = passMad ? 'var(--ok)' : 'var(--danger)';
+    document.getElementById('mk-fix-verdict').textContent = passFix ? 'KEEP (≤ 5%)' : 'DROP (> 5% fixed!)';
+    document.getElementById('mk-fix').style.color = passFix ? 'var(--ok)' : 'var(--danger)';
+    document.getElementById('mk-kept').textContent = Math.round((1 - L) * 100) + '%';
+
+    const ins = document.getElementById('m-insight');
+    if (L === 0 && f0 * 100 > 5.0) {
+      ins.innerHTML = '<strong>Fixed-threshold disaster!</strong> This completely healthy cell (0% leakage, f₀ = ' + (f0*100).toFixed(1) + '%) is <strong>falsely discarded by a hardcoded 5% rule</strong>, whereas adaptive <strong>Median + 3 MAD (' + cutMad.toFixed(1) + '%)</strong> preserves it cleanly!';
+    } else if (obs >= 40) {
+      ins.innerHTML = '<strong>Apoptotic Husk (Homework Q3):</strong> Losing <strong>' + Math.round(L*100) + '%</strong> of soluble cytoplasmic mRNA concentrates trapped 0.75 μm mitochondria to <strong>' + obs.toFixed(1) + '% MT-</strong> while leaking fragments into the ambient RNA soup!';
+    } else if (!passMad && passFix) {
+      ins.innerHTML = '<strong>Early apoptosis caught by MAD:</strong> At ' + Math.round(L*100) + '% cytoplasmic loss (MT = ' + obs.toFixed(2) + '%), the rigid 5% rule still passes this damaged PBMC, while <strong>Median + 3 MAD (' + cutMad.toFixed(2) + '%)</strong> flags it cleanly!';
+    } else {
+      ins.innerHTML = '<strong>Healthy cytoplasmic balance:</strong> ' + Math.round((1-L)*100) + '% of cytoplasmic mRNAs remain intact inside the plasma membrane; observed MT- (' + obs.toFixed(2) + '%) sits below the tissue-adaptive 3-MAD threshold (' + cutMad.toFixed(2) + '%).';
+    }
+
+    if (document.getElementById('panel-mt').hidden) return;
+    const { ctx, w, h } = prepCanvas(mCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), danger = cssVar('--danger'), ok = cssVar('--ok'), accent2 = cssVar('--accent-2');
+
+    ctx.clearRect(0, 0, w, h);
+    const pad = { l: 52, r: 22, t: 26, b: 38 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const yMax = Math.max(60, Math.min(100, Math.ceil(Math.max(obs, cutMad) / 10) * 10 + 15));
+
+    const xOf = l => pad.l + l * pw;
+    const yOf = v => pad.t + (1 - v / yMax) * ph;
+
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    const step = yMax > 75 ? 20 : 10;
+    for (let v = 0; v <= yMax; v += step) {
+      const y = yOf(v);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(v + '%', pad.l - 7, y);
+    }
+    for (let l = 0; l <= 100; l += 20) {
+      const x = xOf(l / 100);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+      ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(l + '%', x, h - pad.b + 5);
+    }
+
+    // Fixed 5% line
+    if (5 <= yMax) {
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = muted; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(pad.l, yOf(5)); ctx.lineTo(w - pad.r, yOf(5)); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = muted; ctx.font = 'bold 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText('Fixed 5% rule', pad.l + 6, yOf(5) - 2);
+    }
+
+    // Dynamic 3-MAD line
+    if (cutMad <= yMax) {
+      ctx.save(); ctx.setLineDash([6, 3]); ctx.strokeStyle = ok; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(pad.l, yOf(cutMad)); ctx.lineTo(w - pad.r, yOf(cutMad)); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = ok; ctx.font = 'bold 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText('Adaptive 3-MAD = ' + cutMad.toFixed(2) + '%', pad.l + 6, yOf(cutMad) - 3);
+    }
+
+    // Leakage curve
+    ctx.strokeStyle = danger; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const lc = (i / 200) * 0.99;
+      const val = (f0 / (f0 + (1 - f0) * (1 - lc))) * 100;
+      const x = xOf(lc), y = yOf(Math.min(yMax, val));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Current point
+    const cx = xOf(L), cy = yOf(Math.min(yMax, obs));
+    ctx.fillStyle = accent2;
+    ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.fillStyle = textCol; ctx.font = 'bold 10.5px system-ui, sans-serif';
+    ctx.textAlign = L > 0.68 ? 'right' : 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('L=' + Math.round(L*100) + '% → MT=' + obs.toFixed(1) + '%', cx + (L > 0.68 ? -10 : 10), Math.max(pad.t + 16, cy - 6));
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, h - pad.b); ctx.stroke();
+
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('Apoptotic Leakage Curve: f_MT(L) = f₀ / [f₀ + (1 − f₀)(1 − L)]', pad.l + pw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('Cytoplasmic mRNA Lost via Membrane Rupture  L (%)', pad.l + pw/2, h - 4);
+  }
+
+  function redrawAll() { drawZero(); drawMT(); }
+  window.addEventListener('resize', redrawAll);
+  syncTheme();
+  redrawAll();
+})();
+</script>
+</body>
+</html>
+
