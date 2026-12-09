@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 6 Part 1 Lab — Waddington Toggle Switch &amp; Splicing Velocity</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --card-alt: #f1f5f9;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-2: #ea580c;
+    --danger: #dc2626;
+    --ok: #16a34a;
+    --purple: #7c3aed;
+    --canvas-bg: #ffffff;
+    --grid: #e2e8f0;
+  }
+  html[data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-alt: #0f172a;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #fb923c;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --purple: #c084fc;
+    --canvas-bg: #0b1220;
+    --grid: #1e293b;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #fb923c;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --purple: #c084fc;
+      --canvas-bg: #0b1220;
+      --grid: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 12px;
+    line-height: 1.38;
+    overflow-x: hidden;
+  }
+  .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tablist {
+    display: inline-flex;
+    gap: 5px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .tablist button[role="tab"] {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.84rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tablist button[role="tab"][aria-selected="true"] {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tablist button[role="tab"]:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+  .badge-note {
+    font-size: 0.74rem;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+  }
+  .panel {
+    display: grid;
+    grid-template-columns: 278px 1fr;
+    gap: 10px;
+    align-items: start;
+  }
+  .panel[hidden] { display: none; }
+  .controls, .viz-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .section-label {
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .preset-btn {
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ctrl-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.79rem;
+    font-weight: 600;
+  }
+  .ctrl-val {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  @supports not (accent-color: auto) {
+    input[type="range"] {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+    }
+  }
+  .ctrl-hint {
+    font-size: 0.70rem;
+    color: var(--muted);
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+  .kpi {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .kpi-lbl {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .kpi-num {
+    font-size: 1.0rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    margin-top: 1px;
+  }
+  .kpi-sub {
+    font-size: 0.67rem;
+    color: var(--muted);
+  }
+  canvas {
+    width: 100%;
+    height: 292px;
+    display: block;
+    border-radius: 8px;
+    background: var(--canvas-bg);
+    border: 1px solid var(--border);
+  }
+  .insight {
+    margin-top: 7px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--card-alt);
+    font-size: 0.77rem;
+    color: var(--text);
+  }
+  @media (max-width: 720px) {
+    .panel { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="tablist" role="tablist" aria-label="Lecture 6 Part 1 Simulators">
+      <button role="tab" id="tab-wad" aria-selected="true" aria-controls="panel-wad" tabindex="0">
+        1. Toggle Switch &amp; Waddington Basins
+      </button>
+      <button role="tab" id="tab-vel" aria-selected="false" aria-controls="panel-vel" tabindex="-1">
+        2. Splicing Velocity &amp; Spatial Diffusion
+      </button>
+    </div>
+    <div class="badge-note">Lecture 6 Part 1: PU.1/GATA1 Attractors · RNA Velocity · Fickian Spatial Floor</div>
+  </div>
+
+  <!-- TAB 1: TOGGLE SWITCH & WADDINGTON BASINS -->
+  <section id="panel-wad" class="panel" role="tabpanel" aria-labelledby="tab-wad">
+    <div class="controls">
+      <div class="section-label">Developmental Switch Presets</div>
+      <div class="presets" id="w-presets">
+        <button class="preset-btn active" data-a="3.2" data-n="3" data-bias="0.0">Bistable PU.1/GATA1</button>
+        <button class="preset-btn" data-a="2.4" data-n="1" data-bias="0.0">Monostable (n = 1)</button>
+        <button class="preset-btn" data-a="3.2" data-n="3" data-bias="-1.2">CRISPRi PU.1 (→ GATA1)</button>
+        <button class="preset-btn" data-a="3.2" data-n="3" data-bias="1.2">CRISPRa PU.1 (→ Myeloid)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="w-alpha">Mutual repression strength (α)</label>
+          <span class="ctrl-val" id="w-alpha-val">3.2</span>
+        </div>
+        <input type="range" id="w-alpha" min="1.0" max="4.5" step="0.1" value="3.2">
+        <div class="ctrl-hint">Higher α deepens attractor valleys and raises the saddle ridge</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="w-n">Hill cooperativity (n)</label>
+          <span class="ctrl-val" id="w-n-val">3.0</span>
+        </div>
+        <input type="range" id="w-n" min="1" max="4" step="0.5" value="3">
+        <div class="ctrl-hint">n = 1 collapses to 1 monostable progenitor; n ≥ 2 creates bistable fate memory!</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="w-bias">CRISPRi / CRISPRa bias on PU.1</label>
+          <span class="ctrl-val" id="w-bias-val">0.0</span>
+        </div>
+        <input type="range" id="w-bias" min="-1.6" max="1.6" step="0.1" value="0.0">
+        <div class="ctrl-hint">Tilts Waddington landscape to push cells over the saddle ridge (Perturb-seq!)</div>
+      </div>
+
+      <div class="ctrl-hint" style="border-top:1px solid var(--border); padding-top:6px;">
+        <strong>GRN ODE:</strong> dX/dt = α₁/(1+Y<sup>n</sup>) − X, &nbsp; dY/dt = α₂/(1+X<sup>n</sup>) − Y.<br>
+        Stable basins = <strong>Leiden clusters</strong>; saddle pass = <strong>PAGA edge</strong>!
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">Landscape Regime</div>
+          <div class="kpi-num" id="wk-reg" style="color:var(--ok)">Bistable</div>
+          <div class="kpi-sub" id="wk-fp">2 attractors + 1 saddle</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">PU.1 Basin (Myeloid)</div>
+          <div class="kpi-num" id="wk-x" style="color:var(--accent)">3.19</div>
+          <div class="kpi-sub">High-X attractor</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">GATA1 Basin (Eryth.)</div>
+          <div class="kpi-num" id="wk-y" style="color:var(--accent-2)">3.19</div>
+          <div class="kpi-sub">High-Y attractor</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Separatrix Barrier</div>
+          <div class="kpi-num" id="wk-bar" style="color:var(--purple)">High</div>
+          <div class="kpi-sub">PRC2 / H3K27me3 ridge</div>
+        </div>
+      </div>
+      <canvas id="canvas-wad"></canvas>
+      <div class="insight" id="w-insight"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SPLICING VELOCITY & SPATIAL DIFFUSION -->
+  <section id="panel-vel" class="panel" role="tabpanel" aria-labelledby="tab-vel" hidden>
+    <div class="controls">
+      <div class="section-label">Splicing &amp; Spatial Presets</div>
+      <div class="presets" id="v-presets">
+        <button class="preset-btn active" data-t="1.4" data-mode="up" data-beta="1.0" data-gamma="0.55" data-pitch="2.0" data-sdiff="3.0">Induction (+v) · Visium HD</button>
+        <button class="preset-btn" data-t="6.0" data-mode="up" data-beta="1.0" data-gamma="0.55" data-pitch="55.0" data-sdiff="5.0">Steady State · Visium 55μm</button>
+        <button class="preset-btn" data-t="1.4" data-mode="dn" data-beta="1.0" data-gamma="0.55" data-pitch="0.5" data-sdiff="4.0">Repression (−v) · Stereo-seq</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="v-t">Time along transition (t)</label>
+          <span class="ctrl-val" id="v-t-val">1.4 h</span>
+        </div>
+        <input type="range" id="v-t" min="0.1" max="7.5" step="0.1" value="1.4">
+        <div class="ctrl-hint">Observe clockwise phase portrait: unspliced u leads spliced s!</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="v-gamma">Spliced mRNA decay rate (γ)</label>
+          <span class="ctrl-val" id="v-gamma-val">0.55 h⁻¹</span>
+        </div>
+        <input type="range" id="v-gamma" min="0.2" max="1.6" step="0.05" value="0.55">
+        <div class="ctrl-hint">Slope of steady-state diagonal equals γ / β</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="v-pitch">Spatial array spot pitch (μm)</label>
+          <span class="ctrl-val" id="v-pitch-val">2.0 μm</span>
+        </div>
+        <input type="range" id="v-pitch" min="0.5" max="55" step="0.5" value="2.0">
+        <div class="ctrl-hint">Visium = 55 μm · Slide-seq = 10 μm · Visium HD = 2 μm · Stereo-seq = 0.5 μm</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-header">
+          <label for="v-sdiff">Lateral diffusion blur σ<sub>diff</sub> = √(2Dt)</label>
+          <span class="ctrl-val" id="v-sdiff-val">3.0 μm</span>
+        </div>
+        <input type="range" id="v-sdiff" min="0.5" max="12.0" step="0.5" value="3.0">
+        <div class="ctrl-hint">Effective blur σ<sub>eff</sub> = √(σ<sub>diff</sub>² + pitch²/12)</div>
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">RNA Velocity ds/dt</div>
+          <div class="kpi-num" id="vk-v" style="color:var(--danger)">+0.46</div>
+          <div class="kpi-sub" id="vk-dir">Induction (+v)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">u / s Ratio</div>
+          <div class="kpi-num" id="vk-us">1.17</div>
+          <div class="kpi-sub" id="vk-eq">Steady γ/β = 0.55</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Spatial σ<sub>eff</sub></div>
+          <div class="kpi-num" id="vk-seff" style="color:var(--accent)">3.05 μm</div>
+          <div class="kpi-sub" id="vk-lim">Diffusion-limited!</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Pitch Share</div>
+          <div class="kpi-num" id="vk-pshare">3.6%</div>
+          <div class="kpi-sub">(pitch²/12) / σ<sub>eff</sub>²</div>
+        </div>
+      </div>
+      <canvas id="canvas-vel"></canvas>
+      <div class="insight" id="v-insight"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  function syncTheme() {
+    try {
+      const p = window.parent && window.parent.document && window.parent.document.documentElement;
+      if (p) {
+        const dt = p.getAttribute('data-theme');
+        if (dt === 'dark' || dt === 'light') {
+          document.documentElement.setAttribute('data-theme', dt);
+          redrawAll();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const p = window.parent && window.parent.document && window.parent.document.documentElement;
+    if (p) new MutationObserver(syncTheme).observe(p, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (_) {}
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  function activateTab(tab) {
+    tabs.forEach(t => {
+      const sel = t === tab;
+      t.setAttribute('aria-selected', sel ? 'true' : 'false');
+      t.tabIndex = sel ? 0 : -1;
+    });
+    panels.forEach(p => { p.hidden = (p.id !== tab.getAttribute('aria-controls')); });
+    redrawAll();
+  }
+  tabs.forEach((t, idx) => {
+    t.addEventListener('click', () => activateTab(t));
+    t.addEventListener('keydown', e => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); activateTab(next); }
+    });
+  });
+
+  function prepCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(280, Math.floor(rect.width));
+    const h = Math.max(220, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // ---- TAB 1: WADDINGTON TOGGLE SWITCH ----
+  const wAlpha = document.getElementById('w-alpha');
+  const wN     = document.getElementById('w-n');
+  const wBias  = document.getElementById('w-bias');
+  const wCanvas = document.getElementById('canvas-wad');
+
+  document.querySelectorAll('#w-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#w-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      wAlpha.value = btn.dataset.a;
+      wN.value     = btn.dataset.n;
+      wBias.value  = btn.dataset.bias;
+      drawWad();
+    });
+  });
+  [wAlpha, wN, wBias].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#w-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawWad();
+  }));
+
+  function findFixedPoints(a1, a2, n) {
+    // Solve g(x) = a1 / (1 + (a2/(1+x^n))^n) - x = 0 on [0, max(a1,a2)+0.5]
+    const f = x => {
+      const y = a2 / (1 + Math.pow(Math.max(0, x), n));
+      return a1 / (1 + Math.pow(Math.max(0, y), n)) - x;
+    };
+    const roots = [];
+    const N = 400, xMax = Math.max(a1, a2, 1.5) + 0.3;
+    let prevX = 0, prevF = f(0);
+    for (let i = 1; i <= N; i++) {
+      const x = (i / N) * xMax;
+      const fx = f(x);
+      if (prevF * fx <= 0) {
+        let lo = prevX, hi = x, flo = prevF;
+        for (let it = 0; it < 30; it++) {
+          const mid = 0.5 * (lo + hi), fmid = f(mid);
+          if (flo * fmid <= 0) hi = mid; else { lo = mid; flo = fmid; }
+        }
+        const rx = 0.5 * (lo + hi);
+        const ry = a2 / (1 + Math.pow(rx, n));
+        // Stability check via Jacobian trace/det: det = 1 - f1'(y)*f2'(x)
+        const df1 = -a1 * n * Math.pow(ry, n - 1) / Math.pow(1 + Math.pow(ry, n), 2);
+        const df2 = -a2 * n * Math.pow(rx, n - 1) / Math.pow(1 + Math.pow(rx, n), 2);
+        const det = 1 - df1 * df2;
+        if (!roots.some(r => Math.abs(r.x - rx) < 0.05)) {
+          roots.push({ x: rx, y: ry, stable: det > 0 });
+        }
+      }
+      prevX = x; prevF = fx;
+    }
+    return roots;
+  }
+
+  function drawWad() {
+    const a = parseFloat(wAlpha.value);
+    const n = parseFloat(wN.value);
+    const bias = parseFloat(wBias.value);
+    const a1 = Math.max(0.3, a + bias);
+    const a2 = Math.max(0.3, a - bias);
+
+    document.getElementById('w-alpha-val').textContent = a.toFixed(1);
+    document.getElementById('w-n-val').textContent     = n.toFixed(1);
+    document.getElementById('w-bias-val').textContent  = (bias > 0 ? '+' : '') + bias.toFixed(1);
+
+    const fps = findFixedPoints(a1, a2, n);
+    const stables = fps.filter(r => r.stable);
+    const saddles = fps.filter(r => !r.stable);
+    const isBi = stables.length >= 2;
+
+    document.getElementById('wk-reg').textContent = isBi ? 'Bistable' : 'Monostable';
+    document.getElementById('wk-reg').style.color = isBi ? 'var(--ok)' : 'var(--accent-2)';
+    document.getElementById('wk-fp').textContent  = stables.length + ' attractor' + (stables.length !== 1 ? 's' : '') + ', ' + saddles.length + ' saddle';
+
+    const hiX = stables.reduce((b, r) => (!b || r.x > b.x ? r : b), null);
+    const hiY = stables.reduce((b, r) => (!b || r.y > b.y ? r : b), null);
+    document.getElementById('wk-x').textContent = hiX ? hiX.x.toFixed(2) : '—';
+    document.getElementById('wk-y').textContent = hiY ? hiY.y.toFixed(2) : '—';
+    document.getElementById('wk-bar').textContent = isBi ? (a >= 3.0 ? 'Deep Ridge' : 'Shallow') : 'Collapsed';
+
+    const ins = document.getElementById('w-insight');
+    if (!isBi && n < 1.5) {
+      ins.innerHTML = '<strong>No cooperativity (n = 1):</strong> The nullclines intersect only once—no saddle ridge forms, so cells settle into one hybrid progenitor state with zero developmental memory!';
+    } else if (!isBi && Math.abs(bias) > 0.5) {
+      ins.innerHTML = '<strong>Perturb-seq fate push!</strong> Strong ' + (bias > 0 ? 'CRISPRa activation' : 'CRISPRi knockdown') + ' of <em>PU.1</em> erased the opposing basin, forcing every cell over Waddington\'s saddle into the <strong>' + (bias > 0 ? 'Myeloid (PU.1+)' : 'Erythroid (GATA1+)') + '</strong> valley!';
+    } else {
+      ins.innerHTML = '<strong>Bistable Waddington landscape:</strong> Cooperative mutual repression (n = ' + n.toFixed(1) + ', α = ' + a.toFixed(1) + ') creates two stable fate valleys (black dots) separated by an unstable saddle ridge (white dot)—mapping directly onto <strong>Leiden clusters</strong> and <strong>PAGA saddle edges</strong>!';
+    }
+
+    if (document.getElementById('panel-wad').hidden) return;
+    const { ctx, w, h } = prepCanvas(wCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), accent2 = cssVar('--accent-2'), purple = cssVar('--purple');
+
+    ctx.clearRect(0, 0, w, h);
+    const splitX = Math.floor(w * 0.54);
+
+    // LEFT: 2D Phase Portrait + Nullclines
+    const pad = { l: 42, r: 16, t: 26, b: 36 };
+    const pw = splitX - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const lim = Math.max(4.6, a1 + 0.4, a2 + 0.4);
+    const xOf = x => pad.l + (x / lim) * pw;
+    const yOf = y => pad.t + (1 - y / lim) * ph;
+
+    // Subtle vector field arrows
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    const gN = 9;
+    for (let i = 1; i <= gN; i++) {
+      for (let j = 1; j <= gN; j++) {
+        const xv = (i / (gN + 1)) * lim;
+        const yv = (j / (gN + 1)) * lim;
+        const dx = a1 / (1 + Math.pow(yv, n)) - xv;
+        const dy = a2 / (1 + Math.pow(xv, n)) - yv;
+        const mag = Math.hypot(dx, dy) + 1e-6;
+        const sc = 9 / mag;
+        const px = xOf(xv), py = yOf(yv);
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dx * sc, py - dy * sc); ctx.stroke();
+      }
+    }
+
+    // Nullcline dX/dt = 0: x = a1 / (1 + y^n)
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const yv = (i / 120) * lim;
+      const xv = a1 / (1 + Math.pow(yv, n));
+      if (i === 0) ctx.moveTo(xOf(xv), yOf(yv)); else ctx.lineTo(xOf(xv), yOf(yv));
+    }
+    ctx.stroke();
+
+    // Nullcline dY/dt = 0: y = a2 / (1 + x^n)
+    ctx.strokeStyle = accent2; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const xv = (i / 120) * lim;
+      const yv = a2 / (1 + Math.pow(xv, n));
+      if (i === 0) ctx.moveTo(xOf(xv), yOf(yv)); else ctx.lineTo(xOf(xv), yOf(yv));
+    }
+    ctx.stroke();
+
+    // Fixed points
+    fps.forEach(r => {
+      ctx.beginPath(); ctx.arc(xOf(r.x), yOf(r.y), 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = r.stable ? textCol : cssVar('--canvas-bg');
+      ctx.fill();
+      ctx.strokeStyle = textCol; ctx.lineWidth = 2; ctx.stroke();
+    });
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(splitX - pad.r, h - pad.b); ctx.stroke();
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('2D Phase Portrait (PU.1 vs. GATA1)', pad.l + pw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('PU.1 Expression (X)', pad.l + pw/2, h - 4);
+    ctx.save(); ctx.translate(12, pad.t + ph/2); ctx.rotate(-Math.PI/2); ctx.textBaseline = 'top'; ctx.fillText('GATA1 (Y)', 0, 0); ctx.restore();
+
+    // RIGHT: 1D Effective Waddington Potential U(q) along diagonal q = X - Y
+    const rPad = { l: splitX + 30, r: 18, t: 28, b: 36 };
+    const rw = w - rPad.l - rPad.r;
+    const rh = h - rPad.t - rPad.b;
+
+    // Compute pseudo-potential by integrating -F(q) along x - y = q with x + y ≈ a
+    const M = 140;
+    const qs = [], Us = [];
+    const qMin = -lim * 0.9, qMax = lim * 0.9;
+    let U = 0;
+    for (let i = 0; i <= M; i++) {
+      const q = qMin + (i / M) * (qMax - qMin);
+      const xv = Math.max(0.01, 0.5 * (a + q));
+      const yv = Math.max(0.01, 0.5 * (a - q));
+      const dq = (a1 / (1 + Math.pow(yv, n)) - xv) - (a2 / (1 + Math.pow(xv, n)) - yv);
+      if (i > 0) U -= dq * ((qMax - qMin) / M);
+      qs.push(q); Us.push(U);
+    }
+    const uMin = Math.min(...Us), uMax = Math.max(...Us) + 0.05;
+    const rxOf = q => rPad.l + ((q - qMin) / (qMax - qMin)) * rw;
+    const ryOf = u => rPad.t + (1 - (u - uMin) / Math.max(0.2, uMax - uMin)) * (rh * 0.85) + rh * 0.08;
+
+    ctx.fillStyle = 'rgba(124, 58, 237, 0.12)';
+    ctx.beginPath();
+    ctx.moveTo(rxOf(qs[0]), h - rPad.b);
+    for (let i = 0; i <= M; i++) ctx.lineTo(rxOf(qs[i]), ryOf(Us[i]));
+    ctx.lineTo(rxOf(qs[M]), h - rPad.b);
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = purple; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i <= M; i++) {
+      const px = rxOf(qs[i]), py = ryOf(Us[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Mark valleys on potential curve
+    fps.forEach(r => {
+      const q = r.x - r.y;
+      const idx = Math.max(0, Math.min(M, Math.round(((q - qMin) / (qMax - qMin)) * M)));
+      ctx.beginPath(); ctx.arc(rxOf(qs[idx]), ryOf(Us[idx]), 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = r.stable ? textCol : cssVar('--canvas-bg');
+      ctx.fill(); ctx.strokeStyle = textCol; ctx.lineWidth = 2; ctx.stroke();
+    });
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(rPad.l, rPad.t); ctx.lineTo(rPad.l, h - rPad.b); ctx.lineTo(w - rPad.r, h - rPad.b); ctx.stroke();
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('Effective Waddington Potential U(q)', rPad.l + rw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('← GATA1 Valley   |   PU.1 Valley →', rPad.l + rw/2, h - 4);
+  }
+
+  // ---- TAB 2: SPLICING VELOCITY & SPATIAL FICKIAN BLUR ----
+  const vT     = document.getElementById('v-t');
+  const vGamma = document.getElementById('v-gamma');
+  const vPitch = document.getElementById('v-pitch');
+  const vSdiff = document.getElementById('v-sdiff');
+  const vCanvas = document.getElementById('canvas-vel');
+  let vMode = 'up';
+
+  document.querySelectorAll('#v-presets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#v-presets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      vMode = btn.dataset.mode;
+      vT.value     = btn.dataset.t;
+      vGamma.value = btn.dataset.gamma;
+      vPitch.value = btn.dataset.pitch;
+      vSdiff.value = btn.dataset.sdiff;
+      drawVel();
+    });
+  });
+  [vT, vGamma, vPitch, vSdiff].forEach(el => el.addEventListener('input', () => {
+    document.querySelectorAll('#v-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    drawVel();
+  }));
+
+  function splicingState(t, mode, beta, gamma) {
+    const uSS = 1 / beta, sSS = 1 / gamma;
+    const eps = Math.abs(beta - gamma) < 1e-3 ? 1e-3 : (beta - gamma);
+    if (mode === 'up') {
+      const u = uSS * (1 - Math.exp(-beta * t));
+      const s = sSS * (1 - (beta * Math.exp(-gamma * t) - gamma * Math.exp(-beta * t)) / eps);
+      return { u, s, v: beta * u - gamma * s };
+    } else {
+      const u = uSS * Math.exp(-beta * t);
+      const s = sSS * (beta * Math.exp(-gamma * t) - gamma * Math.exp(-beta * t)) / eps;
+      return { u, s, v: beta * u - gamma * s };
+    }
+  }
+
+  function drawVel() {
+    const t = parseFloat(vT.value);
+    const beta = 1.0;
+    const gamma = parseFloat(vGamma.value);
+    const pitch = parseFloat(vPitch.value);
+    const sdiff = parseFloat(vSdiff.value);
+
+    document.getElementById('v-t-val').textContent     = t.toFixed(1) + ' h';
+    document.getElementById('v-gamma-val').textContent = gamma.toFixed(2) + ' h⁻¹';
+    document.getElementById('v-pitch-val').textContent = pitch.toFixed(1) + ' μm';
+    document.getElementById('v-sdiff-val').textContent = sdiff.toFixed(1) + ' μm';
+
+    const st = splicingState(t, vMode, beta, gamma);
+    const seff = Math.sqrt(sdiff * sdiff + (pitch * pitch) / 12);
+    const pShare = ((pitch * pitch / 12) / (seff * seff)) * 100;
+
+    document.getElementById('vk-v').textContent = (st.v >= 0 ? '+' : '') + st.v.toFixed(2);
+    document.getElementById('vk-v').style.color = st.v > 0.04 ? 'var(--danger)' : (st.v < -0.04 ? 'var(--accent)' : 'var(--ok)');
+    document.getElementById('vk-dir').textContent = st.v > 0.04 ? 'Induction (+v)' : (st.v < -0.04 ? 'Repression (−v)' : 'Near Steady State');
+    document.getElementById('vk-us').textContent = (st.u / Math.max(0.02, st.s)).toFixed(2);
+    document.getElementById('vk-eq').textContent = 'Steady γ/β = ' + (gamma / beta).toFixed(2);
+    document.getElementById('vk-seff').textContent = seff.toFixed(2) + ' μm';
+    document.getElementById('vk-lim').textContent = pShare < 25 ? 'Diffusion-limited!' : 'Spot-pitch limited';
+    document.getElementById('vk-pshare').textContent = pShare.toFixed(1) + '%';
+
+    const ins = document.getElementById('v-insight');
+    ins.innerHTML = '<strong>Velocity:</strong> At t = ' + t.toFixed(1) + ' h, u/s = ' + (st.u/Math.max(0.02,st.s)).toFixed(2) + ' vs. steady γ/β = ' + gamma.toFixed(2) + ' ⇒ <strong>ds/dt = ' + (st.v>=0?'+':'') + st.v.toFixed(2) + '</strong>. &nbsp;<strong>Spatial Floor:</strong> At pitch = ' + pitch.toFixed(1) + ' μm & σ<sub>diff</sub> = ' + sdiff.toFixed(1) + ' μm, effective resolution is <strong>' + seff.toFixed(2) + ' μm</strong> (' + (pShare < 25 ? 'Fickian diffusion dominates—shrinking spots further barely sharpens image!' : 'array spot spacing dominates') + ').';
+
+    if (document.getElementById('panel-vel').hidden) return;
+    const { ctx, w, h } = prepCanvas(vCanvas);
+    const textCol = cssVar('--text'), muted = cssVar('--muted'), grid = cssVar('--grid');
+    const accent = cssVar('--accent'), danger = cssVar('--danger'), ok = cssVar('--ok'), accent2 = cssVar('--accent-2');
+
+    ctx.clearRect(0, 0, w, h);
+    const splitX = Math.floor(w * 0.56);
+
+    // LEFT: Splicing Phase Portrait (s vs u)
+    const pad = { l: 44, r: 16, t: 26, b: 36 };
+    const pw = splitX - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const sMax = Math.max(1.2, (1 / gamma) * 1.15);
+    const uMax = 1.15;
+    const xOf = s => pad.l + (s / sMax) * pw;
+    const yOf = u => pad.t + (1 - u / uMax) * ph;
+
+    // Steady-state line
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = muted; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(xOf(0), yOf(0)); ctx.lineTo(xOf(1/gamma), yOf(1/beta)); ctx.stroke();
+    ctx.restore();
+
+    // Induction arc
+    ctx.strokeStyle = danger; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const p = splicingState((i / 100) * 8.0, 'up', beta, gamma);
+      if (i === 0) ctx.moveTo(xOf(p.s), yOf(p.u)); else ctx.lineTo(xOf(p.s), yOf(p.u));
+    }
+    ctx.stroke();
+
+    // Repression arc
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const p = splicingState((i / 100) * 8.0, 'dn', beta, gamma);
+      if (i === 0) ctx.moveTo(xOf(p.s), yOf(p.u)); else ctx.lineTo(xOf(p.s), yOf(p.u));
+    }
+    ctx.stroke();
+
+    // Current dot + velocity arrow along s-axis
+    const cx = xOf(st.s), cy = yOf(st.u);
+    ctx.fillStyle = accent2;
+    ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(splitX - pad.r, h - pad.b); ctx.stroke();
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('RNA Velocity Phase Portrait (u vs. s)', pad.l + pw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('Mature Spliced s(t)', pad.l + pw/2, h - 4);
+    ctx.save(); ctx.translate(12, pad.t + ph/2); ctx.rotate(-Math.PI/2); ctx.textBaseline = 'top'; ctx.fillText('Unspliced u(t)', 0, 0); ctx.restore();
+
+    // RIGHT: Spatial Effective Blur Curve sigma_eff vs Pitch
+    const rPad = { l: splitX + 40, r: 16, t: 28, b: 36 };
+    const rw = w - rPad.l - rPad.r;
+    const rh = h - rPad.t - rPad.b;
+    const maxSig = 20;
+    const pxOf = p => rPad.l + (p / 55) * rw;
+    const pyOf = s => rPad.t + (1 - Math.min(maxSig, s) / maxSig) * rh;
+
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    [0, 5, 10, 15, 20].forEach(v => {
+      const y = pyOf(v);
+      ctx.beginPath(); ctx.moveTo(rPad.l, y); ctx.lineTo(w - rPad.r, y); ctx.stroke();
+      ctx.fillStyle = muted; ctx.font = '9.5px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(v + 'μm', rPad.l - 5, y);
+    });
+
+    // Diffusion floor horizontal line
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = ok; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(rPad.l, pyOf(sdiff)); ctx.lineTo(w - rPad.r, pyOf(sdiff)); ctx.stroke();
+    ctx.restore();
+
+    // sigma_eff curve
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 110; i++) {
+      const p = (i / 110) * 55;
+      const se = Math.sqrt(sdiff * sdiff + (p * p) / 12);
+      if (i === 0) ctx.moveTo(pxOf(p), pyOf(se)); else ctx.lineTo(pxOf(p), pyOf(se));
+    }
+    ctx.stroke();
+
+    // Current operating point
+    ctx.fillStyle = accent2;
+    ctx.beginPath(); ctx.arc(pxOf(pitch), pyOf(seff), 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    ctx.strokeStyle = muted; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(rPad.l, rPad.t); ctx.lineTo(rPad.l, h - rPad.b); ctx.lineTo(w - rPad.r, h - rPad.b); ctx.stroke();
+    ctx.fillStyle = textCol; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.textBaseline = 'top'; ctx.fillText('Spatial Resolution Floor σ_eff', rPad.l + rw/2, 6);
+    ctx.textBaseline = 'bottom'; ctx.fillText('Array Spot Pitch (0.5 → 55 μm)', rPad.l + rw/2, h - 4);
+  }
+
+  function redrawAll() { drawWad(); drawVel(); }
+  window.addEventListener('resize', redrawAll);
+  syncTheme();
+  redrawAll();
+})();
+</script>
+</body>
+</html>
+

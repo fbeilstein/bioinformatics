@@ -736,7 +736,6 @@ corr = np.abs(np.corrcoef(my_pc, scanpy_pc)[0, 1])
 :::
 
 ---
-
 # Homework Task 2 — How Many PCs?
 
 In Homework Task 2, you analyze the cumulative explained variance stored in `adata.uns['pca']`:
@@ -747,7 +746,7 @@ In Homework Task 2, you analyze the cumulative explained variance stored in `ada
 - `adata.uns['pca']['variance_ratio']` contains the variance share for the top 50 components.
 - Use `np.cumsum()` to compute the cumulative sum curve.
 - Normalize relative to the total variance of the 50 PCs:
-  $$C_k = \frac{\sum_{i=1}^k \text{ratio}_i}{\sum_{i=1}^{50} \text{ratio}_i}$$
+  $$C_k = \frac{\sum_{i=1}^k \text{ratio}\_i}{\sum_{i=1}^{50} \text{ratio}_i}$$
 - Find the first component where $C_k \ge 0.80$ (watch 0-based vs. 1-based indexing: `np.argmax(C >= 0.80) + 1`).
 
 [[0,1]]

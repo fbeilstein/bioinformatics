@@ -25,7 +25,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_05_single_cell_microfluidics.ipynb)
      
 **6. Cellular State Spaces (Manifolds & Differentiation)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_06_cellular_state_spaces.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_06_cellular_state_spaces.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_06_cellular_state_spaces.ipynb)
      
 **7. Folding the Molecular Machine (Protein 3D Conformation)**
