@@ -225,7 +225,7 @@ Human circular `mtDNA` (`16,569 bp`, hundreds–thousands of copies per cell) en
 <p class="credit">Stress-triggered BAX/BAK activation driving caspase cascade (Robbins 10th Ed., Fig. 2.14).</p>
 
 [[0,2]]
-### Why Dying Cells Spike to `50%` `MT-` (`HW Q3`)
+### Why Dying Cells Spike to `50%` `MT-`
 1. **Perforation of the plasma membrane:** Mechanical shear, ischemia, or late apoptotic/necrotic pore formation rips holes (`50–200 nm`) in the outer membrane during sample prep.
 2. **Size-asymmetric escape (`Stokes–Einstein`):**
    - Soluble **cytoplasmic mRNAs** (`r ≈ 10–30 nm`, high $D$) rapidly diffuse out into the extracellular suspension buffer!
@@ -251,7 +251,7 @@ If membrane perforation leaks fraction $L \in [0, 1)$ of cytoplasmic mRNA $C_0$ 
 $$f_{\text{MT}}(L) = \frac{M_0}{M_0 + (1 - L)\,C_0} = \frac{f_0}{f_0 + (1 - f_0)(1 - L)}$$
 - **Practice 5 `PBMC3k` exact numbers ($f_0 = 2.03\\%$):**
   - **`Median + 3 × 1.4826 MAD = 4.43%`** (`MAD_scaled = 0.80%`): corresponds to **`L ≈ 55%`** cytoplasmic loss and cleanly flags **`95` dying cells (`3.51%`)**!
-  - **Homework Q3 (`50% MT-` husk):** Requires **`L ≈ 98%`** cytoplasmic mRNA leakage—virtually all cytosolic transcripts have fled!
+  - **Ruptured apoptotic husk (`50% MT-`):** Requires **`L ≈ 98%`** cytoplasmic mRNA leakage—virtually all cytosolic transcripts have fled!
 - **Why hardcoded `5%` rules fail biologically:**
   - Metabolically intense organs naturally pack far more mitochondria: **Liver (`~6%`)**, **Kidney proximal tubules (`~10%`)**, and **Cardiomyocytes (`~15–30%`)**!
   - A rigid `5%` threshold **amputates healthy heart/kidney cells**, whereas **data-driven `Median + 3 MAD`** adapts automatically to every tissue!
@@ -271,7 +271,7 @@ $$f_{\text{MT}}(L) = \frac{M_0}{M_0 + (1 - L)\,C_0} = \frac{f_0}{f_0 + (1 - f_0)
   - Drag **burst size `b`** from `0` to `12` to observe super-Poisson zero inflation inside active cells.
 - **Tab 2 (`Apoptotic MT- Leakage & Organ MAD`):**
 <button class="demo-btn" style="float:right; top:0px" onclick="window.open('lecture_05_cellular_individuality/demo/single_cell_biology_lab.html', '_blank')">Open Fullscreen ↗</button>
-  - Compare **`PBMC3k 3-MAD`** (`L = 55%` $\to$ `4.43%`) vs. **`PBMC Husk`** (`L = 98%` $\to$ **`50% MT-`**, **Homework Q3**).
+  - Compare **`PBMC3k 3-MAD`** (`L = 55%` $\to$ `4.43%`) vs. **`PBMC Husk`** (`L = 98%` $\to$ **`50% MT-`**).
   - Click **`Intact Liver (6%)`**, **`Kidney (10%)`**, and **`Heart (18%)`**: watch the rigid `5%` rule falsely destroy healthy cells while adaptive **`Median + 3 MAD`** protects them!
 
 ---
@@ -330,19 +330,17 @@ $$f_{\text{MT}}(L) = \frac{M_0}{M_0 + (1 - L)\,C_0} = \frac{f_0}{f_0 + (1 - f_0)
 
 :::matrix { cols="48/52" gap="24px" }
 [[0,0]]
-![Top PBMC3k cellular transcriptome driver genes and ambient soup markers](lecture_05_cellular_individuality/images/part1_pbmc3k_top_drivers.png){ width=98 center }
-<p class="credit">Dominant transcripts in PBMC3k (MALAT1 #1 driver, B2M ubiquitous MHC-I, ribosomal RPL/RPS, monocyte FTL, and 2.9× ambient-enriched MT-CO1/CO3).</p>
+![Dominant PBMC transcriptome functional classes and ambient soup markers](lecture_05_cellular_individuality/images/part1_pbmc3k_top_drivers.png){ width=98 center }
+<p class="credit">Major transcript classes dominating human PBMC UMI budgets (ribosomal machinery, MHC-I B2M, cytoskeletal buffers, nuclear lncRNAs, and 3× ambient-enriched MT- RNA).</p>
 
 [[0,1]]
-### Biology Behind Practice 5 Homework Tasks 3 &amp; 4
-- **Homework Task 3 — Why `MALAT1` is `#1` in raw `PBMC3k` counts:**
-  - **`MALAT1`** (*Metastasis-Associated Lung Adenocarcinoma Transcript 1*) is an ultra-abundant **`8.7 kb` nuclear speckle `lncRNA`** carrying an internal `A`-rich tract that primes `oligo-dT` beads aggressively—dominating raw gene sums alongside **`B2M`**, **`TMSB4X`**, **`FTL`**, and ribosomal `RPL`/`RPS` genes!
-- **Homework Task 4 — Why ultra-abundant genes cause `UMI` collisions:**
-  - `10x v1/v2` uses a **`10-nt` UMI** $\implies$ $N = 4^{10} = \mathbf{1{,}048{,}576}$ distinct tags per gene per cell.
-  - If a hyper-expressed gene (e.g., `MALAT1` or immunoglobulin in a plasma cell) captures $k = 50{,}000$ molecules in one droplet, random birthday collisions yield only:
-    $$E = N\left[1 - \left(1 - \frac{1}{N}\right)^k\right] = \mathbf{48{,}827}$$
-    observed UMIs ($\mathbf{1{,}173}$ lost!)
-  - Upgrading to **`12-nt` UMIs (`10x v3`, $4^{12} = 16.8\text{M}$)** cuts that collision loss `16×` (to `~74` molecules)!
+### Why Extreme Copy-Number Skew Drives `UMI` Collisions
+- **Heavily skewed cellular transcriptomes:**
+  - A tiny handful of genes—**ribosomal proteins (`RPL`/`RPS`)**, ubiquitous **MHC-I (`B2M`)**, **cytoskeletal actin buffers (`TMSB4X`, `ACTB`)**, and **nuclear speckle `lncRNAs`** carrying internal `A`-rich tracts that prime `oligo-dT` beads aggressively—absorb a huge fraction of every cell's raw UMI counts!
+- **Pre-PCR `UMI` tagging & birthday-collision physics:**
+  - Attaching a random `L`-nt `UMI` during reverse transcription collapses PCR duplicates into one molecule—provided $N = 4^L$ exceeds molecule copy number $k$:
+    $$E = N\left[1 - \left(1 - \frac{1}{N}\right)^k\right]$$
+  - For short **`8-nt` UMIs (`Drop-seq`, $N = 65{,}536$)**, capturing just $k = 10{,}000$ molecules of a hyper-abundant transcript yields only $E \approx 9{,}272$ distinct tags (**`7.3%` lost to collisions!**); upgrading to **`12-nt` UMIs (`10x v3`, $4^{12} = 16.8\text{M}$)** cuts that saturation loss to **`< 0.03%`**!
 :::
 
 ---
@@ -377,11 +375,11 @@ $$f_{\text{MT}}(L) = \frac{M_0}{M_0 + (1 - L)\,C_0} = \frac{f_0}{f_0 + (1 - f_0)
 | :--- | :--- | :--- | :--- |
 | **Epigenetic lineage silencing &amp; Simpson paradox** | Isolate intact single cells into `1 nL` oil droplets (`GEMs`) | `Scrublet` detects fake heterotypic hybrids (`B + Mono`) | `2,700` individual PBMCs resolve T, B, NK, Mono, DC |
 | **`30×` cell-volume &amp; mRNA-budget scaling** | `1,000×` droplet dilution; rescue small lymphocytes/platelets | **`Knee Plot`** + **`EmptyDrops`** + **`CP10k`** scaling | Platelets (`~400` UMI) vs. Monocytes (`~5k` UMI); `n_genes ≤ 2,500` |
-| **Two-state bursting + `10–20%` RT thinning** | `Poly(dT)` + `TSO` + **`UMI` before PCR** (`HW Q5`) | **Sparse `CSR`/`CSC`** (`40×` RAM save); NB vs. Poisson | **`97.4%` zeros**, `~800` median genes, `Var/μ = 3.78` at `μ ≥ 1` |
+| **Two-state bursting + `10–20%` RT thinning** | `Poly(dT)` + `TSO` + **`UMI` before PCR** | **Sparse `CSR`/`CSC`** (`40×` RAM save); NB vs. Poisson | **`97.4%` zeros**, `~800` median genes, `Var/μ = 3.78` at `μ ≥ 1` |
 | **Non-ionic CMC micelles, `DTT` redox &amp; `Re ≈ 0.1`** | Laminar flow-focusing + close-packed hydrogel beads (`82%`) | Poisson multiplet collision curve ($\lambda$ loading trade-off) | `737,280` droplets $\to$ sharp microfluidic knee at `2,700` cells |
 | **ECM integrin anchoring (`37 °C` vs. `4 °C` / nuclei)** | Cold proteases or **`snRNA-seq`** nuclei for frozen solid organs | Intron-aware counting; near-zero `MT-` in nuclei | Blood PBMCs skip digestion (`0` collagenase stress!) |
-| **`16.6 kb` `mtDNA` (`13` `MT-`) + asymmetric leakage** | Gentle handling &amp; viability QC before chip loading | **Robust `Median + 3 × 1.4826 MAD`** (`HW Tasks 1–2`) | `2.03%` med $\to$ **`4.43%`** (`95` cells); **`50%`** husk (`HW Q3`); **`6.62%`** soup |
-| **Ficoll `1.077 g/mL`, `MALAT1`/`B2M` &amp; `V(D)J`** | Ficoll buffy coat; `10-nt` $\to$ `12-nt` UMIs; `10x 5'` V(D)J | **Occupancy birthday-collision math** (`HW Task 4`) | **`MALAT1`** #1 (`HW Task 3`); `1,173` collisions at `k = 50k` |
+| **`16.6 kb` `mtDNA` (`13` `MT-`) + asymmetric leakage** | Gentle handling &amp; viability QC before chip loading | **Robust `Median + 3 × 1.4826 MAD`** | `2.03%` med $\to$ **`4.43%`** (`95` cells); **`50%`** husk; **`6.62%`** soup |
+| **Ficoll `1.077 g/mL`, skewed UMI budgets &amp; `V(D)J`** | Ficoll buffy coat; `8-nt` $\to$ `12-nt` UMIs; `10x 5'` V(D)J | **Occupancy birthday-collision math** | Skewed lncRNA/ribosomal drivers motivate longer UMIs |
 | **`10⁵` surface proteins (`B2M`/`CD4`) &amp; `147 bp` nucleosomes** | **`CITE-seq` (`ADTs`)**, **`Cell Hashing` (`HTOs`)**, **`Multiome`** | Demultiplexing super-loaded doublets; peak-to-gene links | Resolves `CD4` mRNA dropout &amp; enables `8×` super-loading |
 :::
 
@@ -404,7 +402,7 @@ $$f_{\text{MT}}(L) = \frac{M_0}{M_0 + (1 - L)\,C_0} = \frac{f_0}{f_0 + (1 - f_0)
 [[0,2]]{ .green }
 #### 3. Human PBMCs &amp; Multimodal Layers
 - **Ficoll (`1.077 g/mL`)** isolates T (`CD3D`), Monocytes (`CD14`/`LYZ`), B (`MS4A1`), NK (`NKG7`), and DCs while pelleting neutrophils and RBCs.
-- Hyper-abundant **`MALAT1`** (`#1` driver) and `B2M` motivate `12-nt` UMIs against birthday collisions.
+- Hyper-abundant nuclear lncRNAs, ribosomal transcripts, and `B2M` motivate `12-nt` UMIs against birthday collisions.
 - Ubiquitous **`B2M`** / `CD` surface antigens and **`147 bp` nucleosome linkers** power **`CITE-seq`**, **`Cell Hashing`**, and **`10x Multiome`**.
 :::
 

@@ -324,7 +324,7 @@ def make_ambient_soup_and_mt_leakage():
     ax.plot(fp, mt_pbmc, color="#2563EB", lw=2.5, label="PBMC Baseline (Intact 2.0% MT- RNA)")
     ax.plot(fp, mt_card, color="#D97706", lw=2.2, ls="--", label="High-Metabolic Tissue (Intact 8.0% MT- RNA)")
 
-    # Mark PBMC3k 3-MAD cutoff (4.43% at ~56% cytoplasmic loss) & Homework Q3 (50% MT at 98% loss)
+    # Mark PBMC3k 3-MAD cutoff (4.43% at ~56% cytoplasmic loss) & 50% MT husk (98% loss)
     f_mad = 1.0 - (0.020 / 0.0443 - 0.020) / 0.980
     f_50  = 1.0 - (0.020 / 0.5000 - 0.020) / 0.980
     ax.scatter([f_mad * 100.0, f_50 * 100.0], [4.43, 50.0],
@@ -337,7 +337,7 @@ def make_ambient_soup_and_mt_leakage():
                 arrowprops=dict(arrowstyle="->", color="#16A34A", lw=1.2),
                 bbox=dict(boxstyle="round,pad=0.25", fc="#F0FDF4", ec="#86EFAC", lw=0.9))
 
-    ax.annotate(f"Apoptotic Husk (50% MT, HW Q3):\n{f_50*100:.1f}% cytoplasm leaked out;\n~1 μm mitochondria stay trapped!",
+    ax.annotate(f"Apoptotic Husk (50% MT):\n{f_50*100:.1f}% cytoplasm leaked out;\n~1 μm mitochondria stay trapped!",
                 xy=(f_50 * 100.0, 50.0), xytext=(36.0, 48.0),
                 fontsize=8.0, fontweight="bold", color="#991B1B",
                 arrowprops=dict(arrowstyle="->", color="#DC2626", lw=1.3),

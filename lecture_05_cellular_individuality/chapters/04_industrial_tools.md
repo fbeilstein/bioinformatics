@@ -904,7 +904,6 @@ print(adata_clean.is_view)  # False
 > **Golden Rule**: Always append `.copy()` when assigning a filtered subset of an AnnData object.
 
 ---
-
 # AnnData Disk Storage: The `.h5ad` Format
 
 AnnData serializes the entire experiment (matrix, metadata, embeddings, graphs) into a single Hierarchical Data Format (HDF5) container:
@@ -924,7 +923,7 @@ adata_reloaded = sc.read_h5ad("pbmc3k_clean.h5ad")
 - Self-contained: preserves `.obs`, `.var`, `.uns`, and PCA/UMAP layers.
 - Interoperable with R via `anndata` / `zellkonverter` (converts to `SingleCellExperiment` or `Seurat`).
 
-[[0,1]]{ .smaller-table }
+[[0,1]]
 ### On-Disk Compression Benchmarks
 
 | Object | Droplets | Compression | File Size |

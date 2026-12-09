@@ -690,7 +690,7 @@
     if (L === 0 && f0 * 100 > 5.0) {
       ins.innerHTML = '<strong>Fixed-threshold disaster!</strong> This completely healthy cell (0% leakage, f₀ = ' + (f0*100).toFixed(1) + '%) is <strong>falsely discarded by a hardcoded 5% rule</strong>, whereas adaptive <strong>Median + 3 MAD (' + cutMad.toFixed(1) + '%)</strong> preserves it cleanly!';
     } else if (obs >= 40) {
-      ins.innerHTML = '<strong>Apoptotic Husk (Homework Q3):</strong> Losing <strong>' + Math.round(L*100) + '%</strong> of soluble cytoplasmic mRNA concentrates trapped 0.75 μm mitochondria to <strong>' + obs.toFixed(1) + '% MT-</strong> while leaking fragments into the ambient RNA soup!';
+      ins.innerHTML = '<strong>Apoptotic Husk:</strong> Losing <strong>' + Math.round(L*100) + '%</strong> of soluble cytoplasmic mRNA concentrates trapped 0.75 μm mitochondria to <strong>' + obs.toFixed(1) + '% MT-</strong> while leaking fragments into the ambient RNA soup!';
     } else if (!passMad && passFix) {
       ins.innerHTML = '<strong>Early apoptosis caught by MAD:</strong> At ' + Math.round(L*100) + '% cytoplasmic loss (MT = ' + obs.toFixed(2) + '%), the rigid 5% rule still passes this damaged PBMC, while <strong>Median + 3 MAD (' + cutMad.toFixed(2) + '%)</strong> flags it cleanly!';
     } else {

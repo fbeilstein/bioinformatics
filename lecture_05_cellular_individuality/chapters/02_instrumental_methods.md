@@ -322,7 +322,7 @@ $$
 ---
 # Physical Origin of the `MT-` Apoptosis Signal & Ambient RNA Soup
 
-Practice 5 Homework Task 5 (Q3) asks: *"What biological event causes a cell to have `50%` mitochondrial RNA in a droplet microfluidics experiment?"* The answer lies in **organelle size vs. soluble mRNA diffusion**:
+Why can a damaged droplet suddenly exhibit `50%` mitochondrial RNA when healthy PBMCs average `~2%`? The physical answer lies in **organelle size vs. soluble mRNA diffusion**:
 
 :::matrix { cols="0.90fr 1.10fr" gap="28px" }
 [[0,0]]
@@ -359,7 +359,7 @@ $$
 - **Exact physical calibration on `PBMC3k`:**
   - `f_leak = 0%` $\implies$ **`2.0% MT`** (intact healthy lymphocyte)
   - `f_leak = 56%` $\implies$ **`4.43% MT`** (exact `PBMC3k` 3-MAD threshold — matching Part 3's observed `-45.6%` median UMI drop in flagged cells!)
-  - `f_leak = 98%` $\implies$ **`50.5% MT`** (ruptured apoptotic husk — Homework Q3!)
+  - `f_leak = 98%` $\implies$ **`50.5% MT`** (ruptured apoptotic husk)
 - **Tissue-specific warning:** Metabolically active **cardiomyocytes or renal tubule cells** have high healthy baselines (`p₀ = 8–15%`) — explaining why **dynamic per-dataset MAD** beats hard-coded `MT > 5%` cutoffs!
 :::
 
@@ -412,7 +412,7 @@ Because every gel bead captures poly-A sequences inside each `1 nL` compartment,
 ### Guided Exploration
 - **Tab 1 (Apoptotic Cytoplasmic Leakage):**
   - Click **PBMC3k 3-MAD Border (`f_leak = 56%`)**: see why losing just over half of cytoplasmic mRNA pushes `pct_counts_mt` right to **`4.43%`** while dropping retained UMIs by half!
-  - Click **Apoptotic Husk (`f_leak = 98%`)**: watch `MT%` spike to **`50.5%`** (Homework Task 5 Q3) as the cytoplasm drains out while mitochondria remain trapped.
+  - Click **Apoptotic Husk (`f_leak = 98%`)**: watch `MT%` spike to **`50.5%`** as the cytoplasm drains out while mitochondria remain trapped.
   - Click **Cardiomyocyte (`MT₀ = 12%`)**: notice an intact, `0%`-leaked heart cell would be wiped out by a naive hard-coded `5%` cutoff!
 - **Tab 2 (Cell Hashing Super-Loading Optimizer):**
   - Compare **Unhashed Super-Load (`25k`, `S=1`)** (`20.0%` hidden doublets, `$2,200/sample`) against **8-Plex HTO (`25k`, `S=8`)**: **`4,375` inter-sample doublets** are physically caught, hidden doublets plunge to **`3.0%`**, and reagent cost drops to **`$275/sample`**!
@@ -435,7 +435,7 @@ Everything in Parts 3 and 4 runs on the landmark **10x Genomics Human `PBMC3k`**
 
 ### Exact Physical Fingerprint of `PBMC3k`
 - **Sample & Isolation:** Peripheral Blood Mononuclear Cells from one healthy human donor purified via **Ficoll-Paque** density gradient (removing RBCs & granulocytes; retaining T cells, B cells, NK cells, Monocytes, and residual platelets).
-- **Instrument & Chemistry:** `10x Genomics Chromium` 3' single-cell assay (`hg19` reference, `32,738` genes, **`737,280` bead barcode whitelist**, **`10-nt` UMI** — the exact `L = 10` in Practice 5 Homework Task 4!).
+- **Instrument & Chemistry:** `10x Genomics Chromium` 3' single-cell assay (`hg19` reference, `32,738` genes, **`737,280` bead barcode whitelist**, **`10-nt` UMI**).
 - **Sequencing & Yield:** Multiplexed Illumina NextSeq (`~69,000` raw reads/cell, `>85%` saturation), yielding **`2,700` called cells** (`2,708` at `>500` UMIs), **`~2,300` median UMIs/cell**, **`~800` median genes/cell**, and **`2.03%` median `MT-`** (`99.988%` raw sparsity; `97%` cell sparsity).
 - **Direct link to Lecture 6:** After Part 3/4 removes empty droplets, `95` high-`MT-` apoptotic cells (`>4.43%`), and `33` `Scrublet` doublets, these `~2,600` clean PBMCs become the exact immune atlas clustered via PCA, UMAP, and Leiden in Lecture 6!
 :::
@@ -462,7 +462,7 @@ Choosing the right single-cell instrument balances **cell throughput**, **transc
 ---
 # Artifact-to-Algorithm Traceability Map (Part 2 $\to$ Part 3 & 4)
 
-Every data structure, statistical threshold, and homework exercise in Parts 3 and 4 directly compensates for a specific physical mechanism of droplet microfluidics:
+Every data structure and statistical QC threshold in Parts 3 and 4 directly compensates for a specific physical mechanism of droplet microfluidics:
 
 :::matrix {cols="1fr"}
 [[0,0]]

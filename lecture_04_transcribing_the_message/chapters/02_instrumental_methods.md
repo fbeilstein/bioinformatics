@@ -63,7 +63,7 @@ Unlike genomic DNA (where every locus is present at ~2 copies/cell), cellular to
 *Interactive 3D: Folded 120-nt 5S ribosomal RNA (PDB `1C2X`, 5'→3' spectrum; drag to rotate, scroll to zoom).*
 
 [[0,1]]
-### Cellular RNA Mass Budget (Homework Task 5, Q2)
+### Cellular RNA Mass Budget
 - **Ribosomal RNA (`80–85%`):** Eukaryotic `28S`, `18S`, `5.8S`, and `5S` rRNAs (`16S`/`23S`/`5S` in bacteria) dominate total extracted RNA mass.
 - **Transfer RNA (`10–15%`):** Compact `~75–90 nt` cloverleaf adaptors.
 - **Protein-coding mRNA (`1–5%`):** The dynamic transcriptome we actually want to quantify!
@@ -321,7 +321,7 @@ A bulk RNA-seq sequencer does **NOT** count absolute mRNA molecules per cell —
 ---
 # Experimental Design: Biological Replicates vs. Sequencing Depth
 
-Practice 4 Homework Task 5 (Q5) asks you to distinguish **technical noise** from **biological variance**. That exact physical decomposition governs where every dollar of a sequencing budget should go:
+Distinguishing **technical shot noise** from **biological replicate variance** governs where every dollar of an RNA-seq sequencing budget should go:
 
 :::matrix { cols="50/50" gap="26px" }
 [[0,0]]

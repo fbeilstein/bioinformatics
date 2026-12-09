@@ -85,7 +85,7 @@ In Practice 4 (`GSE135568`), acute `20 min` heat shock fires `Hsf1`/`Msn2/4` cha
 ### Three Nuclear Polymerases &amp; Poly(A) Blindspots
 
 - **Why enrichment is mandatory:** Sequencing unenriched total RNA wastes **`>95%`** of sequencing reads on structural `rRNA`/`tRNA` instead of protein-coding mRNAs.
-- **What `oligo-dT` poly(A) selection misses (`Homework Q2`):**
+- **What `oligo-dT` poly(A) selection misses:**
   - **Replication-dependent histone mRNAs** (terminate in a conserved `3'` stem-loop, not a poly(A) tail!).
   - **Bacterial mRNAs** (polyadenylation marks bacterial RNA for *degradation*!), **circular RNAs (`circRNAs`)**, small ncRNAs, and **degraded FFPE transcripts** (`RIN < 5`).
   - For those targets, wet-lab pipelines must switch to **rRNA depletion (`Ribo-Zero`)**!
@@ -304,7 +304,7 @@ $m(t) = m_{\text{ss}}' + (m_0 - m_{\text{ss}}')\,e^{-\gamma t}$, $t_{1/2} = {\ln
 <p class="credit">GSE135568 variance decomposition (α = 0.014): above μ* = 1/α ≈ 71 reads, biological dispersion dominates technical Poisson shot noise.</p>
 
 [[0,1]]
-### Deriving the `PyDESeq2` Variance Law (`Homework Q5`)
+### Deriving the `PyDESeq2` Variance Law
 - **Why pooling millions of cells still leaves large variance:** Single-cell intrinsic bursting averages out across $10^7$ yeast cells in a bulk tube, but **macroscopic extrinsic variation** between biological replicate flasks (cell-cycle phase, dissolved $\ce{O_2}$, temperature micro-gradients, extraction efficiency) introduces a **multiplicative Gamma fluctuation** in true expression rate:
   $$\Lambda_{ij} = \mu_{ij}\,\eta_{ij}, \qquad \mathbb{E}[\eta_{ij}] = 1, \quad \operatorname{Var}(\eta_{ij}) = \alpha_i$$
 - **Compounding with sequencing shot noise** ($K_{ij} \mid \Lambda_{ij} \sim \operatorname{Poisson}(\Lambda_{ij})$) yields the exact **Gamma–Poisson = Negative Binomial** quadratic variance law:
@@ -329,7 +329,7 @@ $m(t) = m_{\text{ss}}' + (m_0 - m_{\text{ss}}')\,e^{-\gamma t}$, $t_{1/2} = {\ln
 <button class="demo-btn" style="position:absolute; top:700px;  left:500px" onclick="window.open('lecture_04_transcribing_the_message/demo/transcription_turnover_noise_lab.html', '_blank')">Open Fullscreen ↗</button>
 - **Tab 2 (`Negative Binomial vs. Poisson Noise`):**
   - Compare **`YIL100W` ($\mu = 5$, shot-noise dominated)** against **`HSP104` ($\mu = 7{,}000$, Fano $\approx 99\times$)** and **`SSA1` ($\mu = 40{,}000$)**!
-  - Check the right bar chart (**Homework Q5**): at $\mu = 7{,}000$, doubling sequencing depth trims SE by **`< 0.5%`**, while doubling biological replicates cuts SE by **`29.3%`**!
+  - Check the right bar chart: at $\mu = 7{,}000$, doubling sequencing depth trims SE by **`< 0.5%`**, while doubling biological replicates cuts SE by **`29.3%`**!
 
 ---
 # Pillar 6: *S. cerevisiae* Genome &amp; Proteotoxic Heat Stress (`30 °C → 39 °C`)
@@ -379,12 +379,12 @@ $m(t) = m_{\text{ss}}' + (m_0 - m_{\text{ss}}')\,e^{-\gamma t}$, $t_{1/2} = {\ln
 | Part 1 Biological Mechanism | Part 2 Wet-Lab Consequence | Part 3 Algorithmic / Statistical Model | Practice 4 (`GSE135568`) Proof |
 | :--- | :--- | :--- | :--- |
 | **Ribose $2'\text{-}\ce{OH}$ self-hydrolysis** | `-80 °C`, RNase-free workflow, **`RIN` QC**; degraded RNA causes `3'` bias | Length &amp; fragment-bias modeling (`eff_length` in `kallisto`) | High-`RIN` poly(A) yeast libraries yield uniform ORF coverage |
-| **Mass budget (`80–85%` rRNA, `1–5%` mRNA)** | Mandatory **`oligo-dT` poly(A) capture** or **Ribo-Zero rRNA depletion** | `kallisto` indexes Pol II transcriptome (`7,126` ORFs) | Poly(A) captures mRNA cleanly; misses histones &amp; `circRNAs` (**HW Q2**) |
+| **Mass budget (`80–85%` rRNA, `1–5%` mRNA)** | Mandatory **`oligo-dT` poly(A) capture** or **Ribo-Zero rRNA depletion** | `kallisto` indexes Pol II transcriptome (`7,126` ORFs) | Poly(A) captures mRNA cleanly; misses histones &amp; `circRNAs` |
 | **Antisense &amp; overlapping Pol II transcription** | **dUTP / TruSeq stranded** library prep preserves template strand | Strand-specific k-mer matching (`--rf-stranded`) | Distinguishes `W` (Watson) vs. `C` (Crick) dense yeast ORFs |
 | **Splicing (`GU–AG`) &amp; alternative isoforms** | Short `100–150 bp` reads span exon junctions &amp; shared exons | **Transcriptome de Bruijn graph (`kallisto`) + EM** across equivalence classes | Yeast has `~5%` intron genes (`1` transcript $\approx$ `1` gene) vs. human `>95%` |
 | **$10^5\times$ dynamic range (`SSA1` `310k` reads)** | **NEVER run `samtools markdup`** (destroys true expression!) | **Median-of-Ratios** size factors (`ERCC` spike-ins if global shift) | `SSA1` (`310k` reads) collides naturally; `YIL100W` (`5`) needs LFC shrinkage |
 | **Birth–death turnover ($t_{1/2} = \ln 2/\gamma$)** | Bulk RNA-seq captures **standing stock** ($k_{\text{syn}}/\gamma$), not nascent rate | `log₂FC` at `20 min` reflects both synthesis &amp; decay speed | Fast yeast turnover clears **`LEU1` (`-2.80`)** &amp; `RP`s within `20 min` |
-| **Bursting + extrinsic flask variation** | **Biological replicates (`n ≥ 3`) beat deeper sequencing** (**HW Q5**) | **Negative Binomial GLM** ($\operatorname{Var} = \mu + \alpha\mu^2$) + **Empirical Bayes** | **`88%`** of WT yeast genes overdispersed ($\alpha \approx 0.014$, $\mu^* \approx 71$) |
+| **Bursting + extrinsic flask variation** | **Biological replicates (`n ≥ 3`) beat deeper sequencing** | **Negative Binomial GLM** ($\operatorname{Var} = \mu + \alpha\mu^2$) + **Empirical Bayes** | **`88%`** of WT yeast genes overdispersed ($\alpha \approx 0.014$, $\mu^* \approx 71$) |
 | **`Hsp70`–`Hsf1` &amp; `Msn2/4` heat-shock switch** | `30 °C` WT vs. `39 °C, 20 min` HS (`3 vs. 3` paired design) | Wald test + Benjamini–Hochberg `padj < 0.05` | **`HSP12` (`560×`), `HSP104` (`11×`), `SSA1` (`6×`)**, `2,425` DE genes (`34%`) |
 :::
 

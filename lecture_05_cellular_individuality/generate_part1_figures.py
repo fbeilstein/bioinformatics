@@ -178,10 +178,10 @@ def make_mt_leakage_and_tissues():
                 arrowprops=dict(arrowstyle="->", color="#b45309", lw=1.2),
                 fontsize=8.2, fontweight="bold", color="#92400e")
 
-    # 3. 50% apoptotic husk (Homework Q3)
+    # 3. 50% apoptotic husk
     L_50 = 1.0 - (f0 / (1.0 - f0))
     ax.scatter([L_50 * 100], [50.0], color="#dc2626", s=68, edgecolor="white", zorder=6)
-    ax.annotate("50% MT- Husk (HW Q3)\n98% cytoplasmic mRNA leaked!",
+    ax.annotate("50% MT- Husk\n98% cytoplasmic mRNA leaked!",
                 xy=(L_50 * 100, 50.0), xytext=(38, 63),
                 arrowprops=dict(arrowstyle="->", color="#991b1b", lw=1.3),
                 fontsize=8.4, fontweight="bold", color="#991b1b")
@@ -250,39 +250,37 @@ def make_ficoll_pbmc_composition():
 
 
 # -----------------------------------------------------------------------------
-# 5. PBMC3k Top Transcriptome Drivers & Ambient Soup Enrichment (HW Task 3)
+# 5. Functional Transcriptome Classes & Ambient Soup Enrichment (Spoiler-Free)
 # -----------------------------------------------------------------------------
 def make_pbmc3k_top_drivers():
     fig, ax = plt.subplots(figsize=(6.8, 4.1))
 
-    # Approximate share of total PBMC3k UMIs (%) & biological role from Part 4
-    genes = [
-        ("MT-CO3", 0.38, "#dc2626", "OXPHOS Complex IV  (2.9× in ambient soup!)"),
-        ("MT-CO1", 0.52, "#dc2626", "OXPHOS Complex IV  (2.9× in ambient soup!)"),
-        ("FTL",    1.17, "#ea580c", "Ferritin light chain  (Monocyte iron storage)"),
-        ("RPL13",  1.21, "#0284c7", "60S ribosomal protein  (translation core)"),
-        ("RPL10",  1.38, "#0284c7", "60S ribosomal protein  (translation core)"),
-        ("TMSB4X", 1.75, "#16a34a", "Thymosin β4  (actin-monomer buffer)"),
-        ("B2M",    1.95, "#2563eb", "MHC-I β2-microglobulin  (Cell Hashing target!)"),
-        ("MALAT1", 3.35, "#7c3aed", "Nuclear lncRNA  ★ #1 PBMC3k driver (HW Task 3)"),
+    # Functional classes dominating PBMC cellular UMIs vs. ambient soup (no single-gene #1 spoiler!)
+    classes = [
+        ("Mitochondrial OXPHOS\n(13 MT- genes)",       2.15, "#dc2626", "2.15% in cells  ·  6.62% in empty droplets (3× soup!)"),
+        ("Nuclear Structural\nlncRNAs (A-rich tracts)", 4.20, "#7c3aed", "~4%  ·  Internal A-tracts aggressively prime oligo-dT"),
+        ("Myeloid Iron & Lysis\n(FTL, FTH1, LYZ)",      4.80, "#ea580c", "~5%  ·  Phagocytic monocyte cytoplasmic load"),
+        ("Cytoskeletal Buffers\n(TMSB4X, ACTB)",        5.40, "#16a34a", "~5%  ·  Actin polymerization & motility pool"),
+        ("MHC-I & Immune\n(B2M, HLA-A/B/C)",            6.60, "#2563eb", "~7%  ·  Ubiquitous surface presentation (Hashing!)"),
+        ("Ribosomal Machinery\n(~80 RPL/RPS genes)",   28.50, "#0284c7", "~28%  ·  Dominant translation-core UMI budget"),
     ]
-    y = np.arange(len(genes))
-    pcts = [g[1] for g in genes]
-    cols = [g[2] for g in genes]
+    y = np.arange(len(classes))
+    pcts = [c[1] for c in classes]
+    cols = [c[2] for c in classes]
 
-    bars = ax.barh(y, pcts, height=0.60, color=cols, alpha=0.88, edgecolor="#1e293b", linewidth=0.8)
-    for bar, (name, pct, col, role) in zip(bars, genes):
-        ax.text(pct + 0.09, bar.get_y() + bar.get_height() / 2,
-                f"{pct:.2f}%  ·  {role}", va="center", ha="left",
-                fontsize=8.2, fontweight="bold", color=col)
+    bars = ax.barh(y, pcts, height=0.58, color=cols, alpha=0.88, edgecolor="#1e293b", linewidth=0.8)
+    for bar, (_, pct, col, role) in zip(bars, classes):
+        ax.text(pct + 0.7, bar.get_y() + bar.get_height() / 2,
+                role, va="center", ha="left",
+                fontsize=7.9, fontweight="bold", color=col)
 
     ax.set_yticks(y)
-    ax.set_yticklabels([g[0] for g in genes], fontsize=9.0, fontweight="bold")
-    ax.set_xlim(0, 8.8)
-    ax.set_ylim(-1.75, 7.6)
-    ax.set_xticks([0, 1, 2, 3, 4])
-    ax.set_xlabel("Share of All PBMC3k Cellular UMIs (%)")
-    ax.set_title("PBMC3k Dominant Transcriptome Drivers & Ambient Soup Markers", pad=10)
+    ax.set_yticklabels([c[0] for c in classes], fontsize=8.4, fontweight="bold")
+    ax.set_xlim(0, 74)
+    ax.set_ylim(-1.45, 5.65)
+    ax.set_xticks([0, 10, 20, 30])
+    ax.set_xlabel("Approximate Share of Total Cellular PBMC UMIs (%)")
+    ax.set_title("Dominant PBMC Transcriptome Classes & Ambient Soup Skew", pad=10)
     ax.grid(axis="x", linestyle="--", alpha=0.3, color="#94a3b8")
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
@@ -290,9 +288,9 @@ def make_pbmc3k_top_drivers():
 
     ax.text(
         0.99, 0.04,
-        "Empty droplets (ambient soup): 6.62% MT- vs. 2.15% in cells (3×)\nHigh-copy genes drive 10-nt UMI collisions (HW Task 4)",
+        "Empty droplets (ambient soup): 6.62% MT- vs. 2.15% in cells (3×)\nUltra-abundant single transcripts drive short-UMI birthday collisions",
         transform=ax.transAxes, ha="right", va="bottom",
-        fontsize=7.9, color="#334155",
+        fontsize=7.8, color="#334155",
         bbox=dict(boxstyle="round,pad=0.30", facecolor="#f8fafc", edgecolor="#cbd5e1"),
     )
     save_fig(fig, "part1_pbmc3k_top_drivers.png")

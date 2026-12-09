@@ -118,7 +118,7 @@ When a locus has population alternate allele frequency $f$ under random mating, 
 ![Hardy-Weinberg diploid genotype priors showing 198 to 1 heterozygote odds at f equals 0.01](lecture_03_genetic_polymorphism_disease/images/part1_hwe_parabola.png){ width=96 center }
 
 [[0,1]]
-### Exact Diploid Genotype Priors (`Homework Task 3`)
+### Exact Diploid Genotype Priors
 $$P(0/0) = (1 - f)^2, \qquad P(0/1) = 2f(1 - f), \qquad P(1/1) = f^2$$
 - **The Rare-Allele `Het : Hom-Alt` Leverage:**
   $$\frac{P(0/1)}{P(1/1)} = \frac{2(1 - f)}{f} \xrightarrow{f = 0.01} \mathbf{198\times} \qquad \xrightarrow{f = 0.001} \mathbf{1{,}998\times}!$$
@@ -358,7 +358,7 @@ In Practice 3 (`NA12878`), diploid germline variants sit cleanly at **`AAF ≈ 0
 
 ### Guided Exploration
 - **Tab 1 (`HWE Priors, Phasing & Capture Bias`):**
-  - Set **$f = 0.01$ (`Homework Task 3`)**: confirm **`P(0/1) = 1.98%`** vs. **`P(1/1) = 0.01%`** — a **`198×` prior odds** advantage for heterozygotes!
+  - Set **$f = 0.01$**: confirm **`P(0/1) = 1.98%`** vs. **`P(1/1) = 0.01%`** — a **`198×` prior odds** advantage for heterozygotes!
   - Drag **Inbreeding / Wahlund $F$** up to `0.20`: watch heterozygotes drop while `1/1` homozygotes surge.
   - Drag **Capture Mismatch $\Delta\Delta G$** from `0.08` (SNP, `AAF ≈ 0.470`) to `0.60 kcal/mol` (indel): watch reference bias pull het `AAF` down to `~0.29`!
   - Toggle **`cis` vs. `trans` phasing** to see why two `0/1` variants mean healthy carrier vs. affected compound heterozygote.
@@ -379,8 +379,8 @@ Every experimental safeguard in **Part 2** and every statistical caller rule in 
 | **`1.5%` coding exome holds `~85%` of Mendelian disease** | Solution-phase **WES** (`100×` on `~5 Gb` vs. `95 Gb` WGS) | `chr17` `BRCA1` `CRAM` exon slice (`NA12878`) |
 | **Short tandem indels &amp; multi-exon `CNVs`** | Short-read indel ambiguity; `MLPA` for whole-exon dels | `bcftools norm -f -a -m -any` left-alignment (`rs8176144`) |
 | **GC-rich `CpG` Exon 1 &amp; `BRCA1P1`/`PMS2CL` pseudogenes** | **`Fold-80`** GC dropout valleys &amp; `MAPQ = 0` co-capture | `DP ≥ 15` filter, `freebayes` haplotypes &amp; `MAPQ` check |
-| **Mutation–selection balance ($f \ll 1\\%$) &amp; `HWE`** | `gnomAD` rarity (`BA1/BS1`); SNP arrays vs. WES/WGS | Homework Task 3 **HWE Bayesian genotyper** (`198×` het odds) |
-| **Hybridization mismatch $\Delta\Delta G > 0$ &amp; biotin pull-down** | **Reference capture bias** (`rs3092994` het `AAF = 0.475`) | Practice 3 **AAF spectrum** diagnostic (`Task 2`) |
+| **Mutation–selection balance ($f \ll 1\\%$) &amp; `HWE`** | `gnomAD` rarity (`BA1/BS1`); SNP arrays vs. WES/WGS | **HWE Bayesian genotyper** (`198×` het odds at $f=0.01$) |
+| **Hybridization mismatch $\Delta\Delta G > 0$ &amp; biotin pull-down** | **Reference capture bias** (`rs3092994` het `AAF = 0.475`) | Practice 3 **AAF spectrum** diagnostic |
 | **Single-strand `FFPE` $\ce{C -> U}$ &amp; `8-oxoG` damage** | Single-strand `SSCS` fails $\implies$ **Duplex UMIs (`DCS`)** | Error floor pushed from `10⁻³` down to **`10⁻⁷`** |
 | **Mendelian pedigrees, *de novo* &amp; incomplete penetrance** | `NA12878` parental trio (`GIAB`) &amp; 5-tier **`ACMG`** | `ClinVar` review stars (`★★★` ENIGMA expert panel) |
 | **Missense context (`Exon 11` vs. `RING`/`BRCT`) &amp; `NMD`** | Saturation Genome Editing (`SGE`) resolves `VUS` | Match exact **`(CHROM, POS, REF, ALT)`** (`43071077`) |

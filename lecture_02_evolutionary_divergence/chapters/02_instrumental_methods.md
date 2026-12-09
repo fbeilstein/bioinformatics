@@ -357,8 +357,8 @@ High-accuracy sequencing and MS/MS validation alone do **not** guarantee a valid
 
 [[0,1]]
 ### How Curated Archives Guard Practice 2
-:::matrix { .smaller-table cols="1fr" margin-top: 2px; margin-bottom: 6px; }
-[[0,0]]{ .dense }
+:::matrix {cols="1fr" margin-top: 2px; margin-bottom: 6px; }
+[[0,0]]
 | Database | Level | Curation & Role in Lecture 2 |
 | :--- | :--- | :--- |
 | **GenBank** | Raw archive | Unfiltered submissions (e.g., lamprey `U03460`) |

@@ -214,7 +214,7 @@ With `64` triplet codons encoding just `20` amino acids (`+ 3 STOP`), the **gene
 - **1st &amp; 2nd codon positions (`~96–100%` non-synonymous):** Changes here alter the amino acid — especially position 2, which controls side-chain **hydrophobicity** (`U` = hydrophobic core `F/L/I/M/V`; `A` = polar/charged `Y/H/Q/N/K/D/E`)!
 - **Look at Futuyma Fig. 7.18 (exact Practice 2 vertebrate taxa!):**
   - Synonymous changes (**$d_S$, blue**) race upward **`~5×` faster** than non-synonymous changes (**$d_N$, green**) — surpassing `1.0` subs/site by frog/zebrafish (`~350–435 MYA`, deep multiple-hit saturation!).
-  - Amino-acid divergence (**$d_A$, red**) stays cleanly linear across `0 → 450 MYA` — **the exact reason Practice 2 Homework switches from DNA to UniProt proteins!**
+  - Amino-acid divergence (**$d_A$, red**) stays cleanly linear across `0 → 450 MYA` — **the exact reason deep vertebrate molecular clocks switch from DNA to UniProt proteins!**
 :::
 
 ---
@@ -339,7 +339,7 @@ In 1962–1971, **Zuckerkandl, Pauling &amp; Dickerson** discovered that when Po
 | **Cytochrome c (`CYCS`)** | **`20 MY`** | `~1/18` | Deep metazoans &amp; eukaryotes (`100–1,200 MYA`) |
 | **Histone H4** | **`600 MY`** | `~1/550` | Ancient kingdoms (`>1,000 MYA` — only 2 diffs pea vs. cow!) |
 
-- **Direct bridge to Part 4 (`Practice 2 Homework Tasks 1–5`):** Students align **UniProt** `CYCS`, `HBA1`, and `FGA` across vertebrates with `BLOSUM62`, compute Poisson $d = -\ln(1 - p)$, and reproduce **Voet Fig. 7-23 live with `scipy.stats.linregress`**!
+- **Direct bridge to Part 4 (`Practice 2`):** Aligning **UniProt** `CYCS`, `HBA1`, and `FGA` across vertebrates with `BLOSUM62` and computing Poisson $d = -\ln(1 - p)$ reproduces **Voet Fig. 7-23 live with `scipy.stats.linregress`**!
 :::
 
 ---
@@ -427,7 +427,7 @@ Every experimental workflow in **Part 2** and every alignment, distance, and phy
 | **Fractal globule $P(s) \propto s^{-1}$ &amp; dsDNA $\xi_p \approx 50\text{ nm}$** | **Hi-C** proximity scaffolding &amp; **`45 nm` Bionano** maps | Orders Mb-scale contigs into chromosome (`NC_`) scaffolds |
 | **Codon wobble &amp; 20 amino-acid R-group chemistry** | Orbitrap `LC-MS/MS` &amp; `Swiss-Prot` protein confirmation | **`BLOSUM62`** log-odds scoring; protein clocks past `400 MYA` |
 | **Orthology vs. `450 MYA` globin paralogy** | `Ensembl Compara` / `RefSeq` / `BUSCO` orthology | Compares true orthologs (`HBA1–HBA1`), roots on **lamprey** |
-| **Functional constraint $f_0$ (`CYCS` &lt; `HBA1` &lt; `FGA`)** | 3-speed vertebrate protein clock (`UEP` `20 / 5.8 / 1.1 MY`) | Homework `linregress` comparing 3 protein slopes &amp; saturation |
+| **Functional constraint $f_0$ (`CYCS` &lt; `HBA1` &lt; `FGA`)** | 3-speed vertebrate protein clock (`UEP` `20 / 5.8 / 1.1 MY`) | `scipy.stats.linregress` comparing 3 protein slopes &amp; saturation |
 | **Generation-time speedup &amp; radiometric fossils** | `U-Pb`/`K-Ar` ash dating + *Tiktaalik* ghost-lineage bounds | **Neighbor-Joining** (replaces broken UPGMA) + outgroup root |
 :::
 

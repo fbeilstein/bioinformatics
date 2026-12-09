@@ -223,7 +223,6 @@ $$
 :::
 
 ---
-
 # Why Gene-Wise Dispersion Fails at $n = 3$ & Cox–Reid Likelihood
 
 With only $n = 3$ biological replicates per group ($m = 6$ total samples, $p = 2$ GLM parameters $\implies m - p = 4$ residual degrees of freedom), estimating $\alpha_i$ for each gene alone is catastrophically unstable.
@@ -232,7 +231,7 @@ With only $n = 3$ biological replicates per group ($m = 6$ total samples, $p = 2
 [[0,0]]
 ### The 3-Replicate Variance Catastrophe
 - A variance estimated from 3 numbers follows a wide $\chi^2_2$ distribution: in `GSE135568`, raw gene-wise MLEs span **9 orders of magnitude** ($10^{-8}$ to $10$)!
-- **False-positive factory:** When 3 replicates happen by luck to cluster tightly, $\hat{\alpha}_i \approx 0$ shrinks $\operatorname{SE}(\hat{\beta}_{i,1})$ artificially $\implies$ inflated Wald $z$ $\implies$ spurious significance!
+- **False-positive factory:** When 3 replicates happen by luck to cluster tightly, $\hat{\alpha}\_i \approx 0$ shrinks $\operatorname{SE}(\hat{\beta}_{i,1})$ artificially $\implies$ inflated Wald $z$ $\implies$ spurious significance!
 - **Downward MLE bias:** Because $\hat{\boldsymbol{\beta}}_i$ is fitted to the *same* $m$ data points, residuals are systematically too small (the GLM analog of `ddof=0` vs. `ddof=1`).
 
 [[0,1]]

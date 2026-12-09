@@ -72,7 +72,7 @@ Peripheral blood (`PBMC3k`, Lecture 5) is uniquely forgiving because leukocytes 
 ---
 # Rare-Cell Sampling Math: Why Organ Atlases Need $10^5$–$10^6$ Cells
 
-Practice 6 Homework Task 5 investigates the **smallest ("mystery") Leiden cluster** in `PBMC3k` (megakaryocytes/platelets & dendritic cells at `<1%` abundance). How many total cells $N$ must an atlas profile to reliably discover a rare state at frequency $p$?
+Whole-organ atlases routinely hunt for **rare `<1%` subpopulations** (such as scarce antigen-presenting subsets, adult stem cells, or minority niches). How many total cells $N$ must an atlas profile to reliably discover a rare state at frequency $p$?
 
 :::matrix { cols="50/50" gap="26px" }
 [[0,0]]
@@ -85,7 +85,7 @@ $$
 P(X \ge m) = 1 - \sum_{k=0}^{m-1} \binom{N}{k} p^k (1 - p)^{N - k} \ge 0.95
 $$
 - **Real biological regimes (`95%` confidence):**
-  - **`PBMC3k` (`2,608` cells):** Barely captures `≥10` cells of a `0.6%` subtype (`Megakaryocytes` / `DCs`, Homework Task 5) — completely blind below `0.2%`!
+  - **`PBMC3k` (`2,608` cells):** Barely captures `≥10` cells of a `0.6%` rare subtype — completely blind below `0.2%`!
   - **1× `10x` Lane (`10,000` cells):** Reliably clusters `≥25` cells down to `~0.35%`.
   - **Bone Marrow HSCs (`p = 0.05%`):** Needs **`67,500` cells** for `25` HSCs (`~169k` for `0.02%` ultra-rare niches!) — driving the leap to **Split-Pool** and **`10x Flex`** mega-atlases!
 :::
@@ -459,7 +459,7 @@ Every algorithmic tool you build in Lecture 6 Parts 3 and 4 directly models, dia
 [[0,0]]
 | Part 2 Whole-Tissue Mechanism | Observable Signature in Expression Space | Exact Part 3 Algorithm & Part 4 `Scanpy` Response |
 | :--- | :--- | :--- |
-| **Rare `<1%` subtypes (`Megakaryocytes`, `DCs`)** | Tiny cluster hidden at low resolution $\gamma$ | **Leiden resolution sweep ($\gamma$)**, CPM objective, & **Homework Task 5** |
+| **Rare `<1%` tissue subtypes** | Tiny cluster hidden at low resolution $\gamma$ | **Leiden resolution sweep ($\gamma$)**, CPM objective, & unbiased DE lookup |
 | **Warm `37°C` ECM dissociation stress** | Spurious `FOS`/`JUN`/`HSP` spikes across cells | **HVG audit**, **`sc.tl.score_genes`**, & switching to **`snRNA-seq`/`Flex`** |
 | **Single-cell co-regulated GRN modules** | Low-rank biological subspace inside $\mathbb{R}^{20{,}000}$ | **Mean-binned HVGs** + **Economy SVD (40D Spectral PCA)** denoising |
 | **Multi-donor / multi-kit organ atlases** | Technical batch offsets splitting $k$-NN graphs | **40D PCA batch inspection**, **`Harmony`/`scVI`**, & `scArches` mapping |
