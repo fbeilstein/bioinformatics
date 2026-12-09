@@ -63,13 +63,13 @@ def make_regulon_manifold_geometry():
                 xy=(2, var[1]), xytext=(9.0, 15.8),
                 arrowprops=dict(arrowstyle="->", color="#1d4ed8", lw=1.2),
                 fontsize=8.4, fontweight="bold", color="#1d4ed8")
-    ax.annotate("PC6–PC40: Subtypes,\ncell cycle & rare DCs/Platelets",
+    ax.annotate("PC6–PC40: Subtypes,\ncell cycle & minor lineages",
                 xy=(22, var[21]), xytext=(19.5, 6.6),
                 arrowprops=dict(arrowstyle="->", color="#15803d", lw=1.2),
                 fontsize=8.3, fontweight="bold", color="#15803d")
 
     ax.axvline(40, color="#0f172a", linestyle="-.", linewidth=1.4)
-    ax.text(39.0, 11.2, "Practice 6 cutoff\nn_pcs = 40", ha="right", va="center",
+    ax.text(39.0, 11.2, "Typical manifold cutoff\n(d ≈ 30–50 PCs)", ha="right", va="center",
             fontsize=8.3, fontweight="bold", color="#0f172a",
             bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#94a3b8"))
 
@@ -87,40 +87,71 @@ def make_regulon_manifold_geometry():
 
 
 # -----------------------------------------------------------------------------
-# 2. The 8 PBMC3k Immune Lineages & Homework Task 5 Mystery Cluster
+# 2. Canonical Peripheral-Blood Leukocyte Marker Signatures (Heatmap, no HW5 spoilers)
 # -----------------------------------------------------------------------------
 def make_pbmc3k_lineage_markers():
-    fig, ax = plt.subplots(figsize=(6.8, 4.2))
+    fig, ax = plt.subplots(figsize=(7.0, 4.3))
 
     lineages = [
-        ("Platelets (Megakaryo.)", 0.5, "#dc2626", "0.5% · PPBP, PF4  ★ Mystery Cluster (HW5!)"),
-        ("Dendritic Cells (cDC)",  1.2, "#9333ea", "1.2% · FCER1A, CST3, CLEC10A"),
-        ("NK Cells",               6.0, "#0284c7", "6.0% · GNLY, NKG7, KLRD1 (PAGA↔CD8)"),
-        ("FCGR3A+ Mono (CD16+)",   6.2, "#f97316", "6.2% · FCGR3A, MS4A7, LST1 (Non-classical)"),
-        ("CD8+ Cytotoxic T",      11.0, "#0ea5e9", "11% · CD8A, CD8B, GZMK (PAGA↔CD4/NK)"),
-        ("B Cells",               13.0, "#16a34a", "13% · MS4A1 (CD20), CD79A (Isolated island)"),
-        ("CD14+ Mono (Classical)",18.1, "#ea580c", "18% · CD14, LYZ, S100A8/A9 (DPT root)"),
-        ("CD4+ Helper T",         44.0, "#2563eb", "44% · IL7R, CCR7, LDHB (Naive + Memory)"),
+        "CD4+ Helper T",
+        "CD8+ Cytotoxic T",
+        "NK Cells",
+        "B Cells",
+        "CD14+ Classical Mono",
+        "FCGR3A+ Non-Class. Mono",
+        "Dendritic Cells (cDC)",
     ]
-    y = np.arange(len(lineages))
-    pcts = [x[1] for x in lineages]
-    cols = [x[2] for x in lineages]
+    genes = [
+        "IL7R", "CCR7", "CD8A", "GZMK", "NKG7", "GNLY",
+        "MS4A1", "CD79A", "CD14", "LYZ", "FCGR3A", "FCER1A",
+    ]
+    # Representative normalized lineage specificity (0 = silent, 1 = canonical peak)
+    mat = np.array([
+        [0.95, 0.85, 0.04, 0.06, 0.06, 0.04, 0.02, 0.02, 0.02, 0.04, 0.02, 0.02],  # CD4 T
+        [0.32, 0.25, 0.96, 0.88, 0.78, 0.35, 0.02, 0.02, 0.02, 0.04, 0.05, 0.02],  # CD8 T
+        [0.05, 0.04, 0.12, 0.20, 0.98, 0.96, 0.02, 0.02, 0.03, 0.05, 0.30, 0.02],  # NK
+        [0.04, 0.10, 0.02, 0.02, 0.03, 0.02, 0.98, 0.95, 0.02, 0.03, 0.02, 0.03],  # B
+        [0.03, 0.02, 0.02, 0.02, 0.04, 0.03, 0.02, 0.02, 0.96, 0.95, 0.15, 0.08],  # CD14 Mono
+        [0.03, 0.02, 0.02, 0.02, 0.05, 0.04, 0.02, 0.02, 0.24, 0.72, 0.96, 0.08],  # FCGR3A Mono
+        [0.04, 0.05, 0.02, 0.02, 0.04, 0.03, 0.03, 0.04, 0.10, 0.58, 0.08, 0.96],  # cDC
+    ])
 
-    bars = ax.barh(y, pcts, height=0.60, color=cols, alpha=0.88, edgecolor="#1e293b", linewidth=0.8)
-    for bar, (_, pct, col, note) in zip(bars, lineages):
-        ax.text(pct + 1.1, bar.get_y() + bar.get_height() / 2, note,
-                va="center", ha="left", fontsize=8.1, fontweight="bold", color=col)
+    im = ax.imshow(mat, cmap="YlGnBu", aspect="auto", vmin=0.0, vmax=1.0)
 
-    ax.set_yticks(y)
-    ax.set_yticklabels([x[0] for x in lineages], fontsize=8.6, fontweight="bold")
-    ax.set_xlim(0, 108)
-    ax.set_xticks([0, 10, 20, 30, 40, 50])
-    ax.set_xlabel("Approximate Share of QC-Filtered PBMC3k Cells (%)")
-    ax.set_title("PBMC3k 8-Lineage Immune Atlas & Canonical Wilcoxon Markers", pad=10)
-    ax.grid(axis="x", linestyle="--", alpha=0.3, color="#94a3b8")
-    ax.set_axisbelow(True)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    # Highlight key topological blocks
+    from matplotlib.patches import Rectangle
+    from matplotlib.lines import Line2D
+    # Shared cytotoxic bridge (CD8 T <-> NK on NKG7/GNLY)
+    ax.add_patch(Rectangle((3.5, 0.5), 2.0, 2.0, fill=False, edgecolor="#dc2626", linewidth=2.2, linestyle="--", zorder=10))
+    # Isolated B-cell island
+    ax.add_patch(Rectangle((5.5, 2.5), 2.0, 1.0, fill=False, edgecolor="#16a34a", linewidth=2.2, zorder=10))
+    # Shared myeloid core + CD14/FCGR3A gradient
+    ax.add_patch(Rectangle((7.5, 3.5), 3.0, 2.0, fill=False, edgecolor="#ea580c", linewidth=2.2, linestyle="--", zorder=10))
+
+    ax.set_xticks(np.arange(len(genes)))
+    ax.set_xticklabels(genes, rotation=38, ha="right", fontsize=8.8, fontweight="bold")
+    ax.set_yticks(np.arange(len(lineages)))
+    ax.set_yticklabels(lineages, fontsize=8.8, fontweight="bold")
+
+    # Crisp subtle cell gridlines
+    ax.set_xticks(np.arange(-0.5, len(genes), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(lineages), 1), minor=True)
+    ax.grid(which="minor", color="white", linestyle="-", linewidth=1.2)
+    ax.tick_params(which="minor", bottom=False, left=False)
+
+    cbar = fig.colorbar(im, ax=ax, fraction=0.032, pad=0.02)
+    cbar.set_label("Relative Marker Specificity", fontsize=8.5, fontweight="bold")
+    cbar.ax.tick_params(labelsize=8)
+
+    handles = [
+        Line2D([0], [0], color="#dc2626", lw=2.2, ls="--", label="CD8+ T ↔ NK overlap"),
+        Line2D([0], [0], color="#16a34a", lw=2.2, ls="-",  label="Isolated B-cell island"),
+        Line2D([0], [0], color="#ea580c", lw=2.2, ls="--", label="Monocyte gradient"),
+    ]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.01),
+              ncol=3, frameon=False, fontsize=8.1, handlelength=1.8, columnspacing=1.2)
+    ax.set_title("Canonical Leukocyte Marker Modules: Shared Bridges vs. Isolated Islands", pad=26)
+
     save_fig(fig, "part1_pbmc3k_lineage_markers.png")
 
 

@@ -17,7 +17,7 @@ Every cell in a human body shares the exact same diploid genome (~20,000 protein
 {
   "nodes": [
     { "id": "p1", "label": "1. Waddington GRNs\nToggle & PcG/TrxG",      "x": 15,   "y": 55, "width": 178, "height": 70, "style": "fill: #2563eb; color: #fff;" },
-    { "id": "p2", "label": "2. Hematopoiesis\n8 PBMC3k Lineages",      "x": 215,  "y": 55, "width": 178, "height": 70, "style": "fill: #16a34a; color: #fff;" },
+    { "id": "p2", "label": "2. Hematopoiesis\nBlood Lineages",        "x": 215,  "y": 55, "width": 178, "height": 70, "style": "fill: #16a34a; color: #fff;" },
     { "id": "p3", "label": "3. Physical Time\nDPT, Velocity & 4sU",    "x": 415,  "y": 55, "width": 178, "height": 70, "style": "fill: #ea580c; color: #fff;" },
     { "id": "p4", "label": "4. Solid Organs\nsnRNA-seq & PFA Fix",     "x": 615,  "y": 55, "width": 178, "height": 70, "style": "fill: #dc2626; color: #fff;" },
     { "id": "p5", "label": "5. Spatial Niches\nFick, MERFISH & RCA",   "x": 815,  "y": 55, "width": 182, "height": 70, "style": "fill: #7c3aed; color: #fff;" },
@@ -36,7 +36,7 @@ Every cell in a human body shares the exact same diploid genome (~20,000 protein
 :::matrix { .cards cols="1fr 1fr 1fr" gap="18px" margin-top: 14px; }
 [[0,0]]{ .blue }
 #### State Geometry (Pillars 1–2)
-Mutual-repression TF switches and Polycomb/Trithorax chromatin locks collapse $\mathbb{R}^{20{,}000}$ onto low-dimensional attractors (`PBMC3k` `8` immune lineages).
+Mutual-repression TF switches and Polycomb/Trithorax chromatin locks collapse $\mathbb{R}^{20{,}000}$ onto low-dimensional attractors (peripheral-blood immune lineages).
 
 [[0,1]]{ .orange }
 #### Dynamics & Tissue Context (Pillars 3–5)
@@ -99,14 +99,14 @@ $$X'_t = \alpha[1 + (Y/K)^n]^{-1} - \gamma X,\\;  Y'_t = \alpha[1 + (X/K)^n]^{-1
 - **Co-Regulated TF Regulons Create Extreme Rank Collapse:**
   - A single master transcription factor (`PU.1`, `PAX5`, `TBX21`, `GATA3`) simultaneously binds and co-activates `50–500` target genes as one coordinated **regulon**.
   - Therefore, `~1,800–2,000` **Highly Variable Genes (HVGs)** vary along only **$d \approx 10\text{–}40$ effective biological degrees of freedom**, while the remaining `>13,000` dimensions are mostly Poisson/NB sampling shot noise!
-- **Why Variance Scaling (`sc.pp.scale`) Is Biologically Essential:**
-  - Without z-scoring (`unit variance`), ultra-abundant housekeeping transcripts (`MALAT1`, `RPL`/`RPS` ribosomal proteins) carry huge raw variance and hijack `PC1`—burying low-copy master TFs and subtle signaling receptors (**Practice 6 HW Q6.3**).
+- **Extreme Expression Dynamic Range ($10^4\times$):**
+  - Abundant structural and housekeeping transcripts sit at `100–1,000+` copies per cell, whereas lineage-determining master TFs and receptors operate at `1–10` copies—so raw count variance reflects transcript abundance far more than regulatory importance.
 
 [[0,1]]
-- **The Manifold Hypothesis (Bridge to Part 3):** Cells do not fill $\mathbb{R}^{13{,}638}$; they populate a curved low-dimensional **Riemannian manifold** captured by `n_pcs = 40` PCA spikes rising above the Marchenko–Pastur random-matrix noise bulk.
-![TF regulon covariance collapses ambient space onto 40D PCA](lecture_06_cellular_state_spaces/images/part1_regulon_manifold_geometry.png){ width=90}
+- **The Manifold Hypothesis (Bridge to Part 3):** Cells do not fill $\mathbb{R}^{13{,}638}$; they populate a curved low-dimensional **Riemannian manifold** captured by the handful of covariance spikes rising above the Marchenko–Pastur random-matrix noise bulk.
+![TF regulon covariance collapses ambient space onto low-D PCA](lecture_06_cellular_state_spaces/images/part1_regulon_manifold_geometry.png){ width=90}
 
-> **Practice 6 Direct Anchor (`HW Tasks 1–3 & Q6.1`):** Retaining `n_pcs = 40` preserves `PC1–PC5` (major Myeloid/B/T lineages) *plus* `PC6–PC40` (minor `cDC`, `NK`, and `0.5%` Platelet regulons) while rejecting isotropic shot noise before building the `k = 10` `k-NN` graph.
+> **Signal vs. Shot-Noise Geometry:** Retaining the top biological eigen-axes preserves major lineage regulons (`PC1–PC5`) *and* subtle subtype programs (`PC6+`) while stripping away isotropic sampling noise before graph construction.
 
 :::
 
@@ -135,24 +135,22 @@ Blood (`PBMC3k`) is a living snapshot of **hematopoiesis**: pluripotent bone-mar
 :::
 
 ---
-# The 8 PBMC3k Immune Lineages
+# Immune Lineages & Hierarchical Marker Annotation
 
 :::matrix { cols="46/54" gap="24px" }
 [[0,0]]
-- **From Unsupervised Leiden Clusters to Cell Biology:** Graph clustering partitions cells purely by k-NN community modularity (Part 3); biological identity requires matching **Wilcoxon rank-sum differentially expressed markers** against canonical immunology.
-- **Leiden Resolution $\gamma$ Sweeps a Real Hierarchy (HW Task 4 & Q6.4):**
-  - **Coarse ($\gamma = 0.1$):** Groups blood into 3–4 broad arms (`Lymphoid T/NK`, `B`, `Myeloid Mono/DC`).
-  - **Standard ($\gamma = 0.5\text{–}1.0$):** Cleanly resolves all **8 canonical `PBMC3k` immune states**—separating `CD4+` vs. `CD8+` T cells, `NK` cells, and `CD14+` vs. `FCGR3A+` monocytes.
-  - **Fine ($\gamma = 1.5\text{–}2.0$):** Splits naive (`CCR7+`) vs. memory (`S100A4+`) `CD4+` T subpopulations, risking over-splitting sampling noise if pushed too far.
-- **Homework Task 5 — The Tiny "Mystery Cluster" (`~0.5%`, `~12–15` Cells):**
-  - Bone-marrow **megakaryocytes** shed anucleate cytoplasmic fragments (**platelets**) packed with lingering spliced transcripts (`PPBP`, `PF4`, `GP9`, `TUBB1`) that survive `UMI` capture and form a tiny isolated island!
+- **From Graph Communities to Cell Biology:** Unsupervised clustering partitions cells purely by transcriptomic neighborhood density (Part 3); biological identity requires matching **differentially expressed marker modules** against canonical immunology.
+- **Immune Identity Is Naturally Hierarchical:**
+  - Blood populations nest across multiple biological scales—from broad **lymphoid vs. myeloid** arms, to functional effector lineages (`CD4+` helper, `CD8+` cytotoxic, `NK`, classical vs. non-classical monocytes), down to fine **naive vs. memory/activated** states.
+  - Because this biological hierarchy has no single "true" level of granularity, clustering resolution $\gamma$ is an analytical microscope rather than a fixed physical constant.
+- **Rare & Non-Canonical Blood Components:** Beyond major leukocytes, peripheral blood also harbors scarce antigen-presenting subsets (`cDCs`) and minor non-leukocyte blood elements that emerge only through unbiased marker discovery.
 
 [[0,1]]
-![PBMC3k 8-lineage immune atlas and canonical markers](lecture_06_cellular_state_spaces/images/part1_pbmc3k_lineage_markers.png){ width=98% center }
+![Canonical peripheral-blood leukocyte marker modules](lecture_06_cellular_state_spaces/images/part1_pbmc3k_lineage_markers.png){ width=98% center }
 
 :::matrix { cols="1fr" .cards }
 [[0,0]]{ .orange }
-**Annotation Rule of Thumb:** Never trust a single marker gene (dropout can zero it out!). Combine **Wilcoxon DE markers** with multi-gene module scores (`sc.tl.score_genes`) and inspect `PAGA` topology to confirm lineage relationships.
+**Annotation Rule of Thumb:** Never rely on a single marker gene (`~97%` dropout can zero it out!). Combine **unbiased differential expression** (`Wilcoxon`) with multi-gene module scores (`sc.tl.score_genes`) and inspect `PAGA` topology.
 :::
 :::
 
@@ -163,17 +161,17 @@ Blood (`PBMC3k`) is a living snapshot of **hematopoiesis**: pluripotent bone-mar
 [[0,0]]
 ![Continuous monocyte maturation along DPT](lecture_06_cellular_state_spaces/images/part1_monocyte_maturation_switch.png){ width=79}
 
-- **Not All Biology Is Discrete Clusters!** While mature `B` cells and `Platelets` sit in isolated islands, circulating human blood monocytes undergo **live, continuous maturation** in the bloodstream over several days:
-  - **Classical (`CD14++ CD16-`, `~18%`):** Emerge fresh from bone marrow; strongly express phagocytic/LPS-sensing markers (`CD14`, `LYZ`, `S100A8/A9`).
+- **Not All Biology Is Discrete Clusters!** While terminally committed `B` cells sit in an isolated island, circulating human blood monocytes undergo **live, continuous maturation** in the bloodstream over several days:
+  - **Classical (`CD14++ CD16-`):** Emerge fresh from bone marrow; strongly express phagocytic/LPS-sensing markers (`CD14`, `LYZ`, `S100A8/A9`).
   - **Intermediate Transition:** Gradually downregulate `CD14`/`LYZ` while inducing vascular-patrolling programs.
-  - **Non-Classical (`CD14+ CD16++`, `~6.2%`):** Express `FCGR3A` (`CD16`), `MS4A7`, and `LST1` to patrol endothelial walls.
+  - **Non-Classical (`CD14+ CD16++`):** Express `FCGR3A` (`CD16`), `MS4A7`, and `LST1` to patrol endothelial walls.
 [[0,1]]
 ![Smoluchowski driven diffusion on potential landscape](lecture_06_cellular_state_spaces/images/tb_phillips_fig13_18_smoluchowski.png){ width=44 }
 <p class="credit">Stochastic drift-diffusion on an effective potential hill governed by the Smoluchowski equation (Phillips et al., Physical Biology of the Cell 2nd Ed., Fig. 13.18).</p>
 
 - **Smoluchowski Drift-Diffusion on a Potential Surface:** Single-cell state dynamics obey stochastic Fokker–Planck / Smoluchowski drift down the Waddington gradient $-\nabla U(\mathbf{x})$ plus transcriptional bursting noise $D$:
 $$\frac{\partial P(\mathbf{x}, t)}{\partial t} = \nabla \cdot \\!\Big(D\nabla P + \mu P\nabla U(\mathbf{x})\Big)$$
-- **Steady-State Boltzmann Inversion (Practice 6 Part 11 & Q6.5):** Where cell density $\hat{p}(\mathbf{x}) \propto e^{-U(\mathbf{x})/D}$ peaks, the data-driven **Waddington pseudo-potential** $U(\mathbf{x}) = -\log \hat{p}(\mathbf{x})$ forms deep attractor valleys; sparse transition bridges appear as mountain passes!
+- **Steady-State Boltzmann Inversion:** At quasi-equilibrium, cell density scales as $\hat{p}(\mathbf{x}) \propto e^{-U(\mathbf{x})/D}$, so the empirical **pseudo-potential** $U(\mathbf{x}) = -\log \hat{p}(\mathbf{x})$ maps stable dense attractors to valleys and sparse transitions to ridges.
 
 :::
 
@@ -337,35 +335,13 @@ Transcriptomes only tell us a cell's *current* state—two convergent lineages c
 
 ---
 
-# Practice 6 Quantitative Anchors & Homework Pitfalls Preview
-
-Every single algorithmic decision and homework question in `practice_06_cellular_state_spaces.ipynb` (`PBMC3k`) stems directly from the biological mechanisms established in Part 1:
-
-:::matrix { cols="1fr 1fr" gap="22px" .cards }
-[[0,0]]{ .blue }
-#### Manifold Pipeline & Geometry Pitfalls
-- **HVG Selection (`13,638 → ~1,800` genes):** Strips away constant housekeeping noise while retaining dynamic TF regulons (`PU.1`, `PAX5`, `TBX21`) before computing covariance.
-- **Z-Score Scaling (`sc.pp.scale`, HW Q6.3):** Prevents ultra-abundant `MALAT1`/`RPL` transcripts from hijacking `PC1`, giving low-copy master TFs equal geometric leverage.
-- **`n_pcs = 40` & `k = 10` Graph (HW Tasks 1–3, Q6.1):** Preserves minor lineages (`cDC`, `Platelets`) while filtering out Marchenko–Pastur shot noise; varying `k` trades local sensitivity against cross-lineage bridging.
-- **UMAP Non-Metric Warning (HW Q6.2):** UMAP optimizes local fuzzy-simplicial topology—**global inter-cluster gaps and island areas are NOT quantitative distances!** Never measure Euclidean distances between UMAP islands (`B` vs. `Monocytes`); use `PAGA` edge weights in `40D PCA` space instead!
-
-[[0,1]]{ .orange }
-#### Clustering, Lineages & Trajectories
-- **Leiden Resolution Sweep ($\gamma \in [0.1, 2.0]$, HW Task 4 & Q6.4):** There is no single "true" $\gamma$—low $\gamma$ merges `T`/`NK` along their shared cytotoxic bridge, while high $\gamma$ resolves naive vs. memory `CD4+` T states.
-- **The "Mystery Cluster" (HW Task 5):** The smallest isolated island (`~0.5%`, `PPBP+`, `PF4+`) is **Megakaryocytes / Platelets**—anucleate blood fragments packed with residual spliced transcripts.
-- **Continuous Monocyte `DPT` (`Practice 6 Part 10`):** Rooted in `CD14+` Classical Monocytes (`LYZ+`), `DPT` traces smooth in-blood maturation into `FCGR3A+` (`CD16+`, `MS4A7+`) Non-Classical patrolling monocytes.
-- **Empirical Waddington Landscape (`Part 11` & HW Q6.5):** Kernel density inversion $U(x, y) = -\log \hat{p}(x, y)$ turns dense attractors into valleys and transition corridors into saddle ridges.
-:::
-
----
-
 # Biology-to-Digital Traceability Map (Part 1 → Parts 2–4)
 
 :::matrix { cols="1fr" }
 [[0,0]]
 | Biological Mechanism (Part 1) | Physical / Biochemical Constraint | Instrumental & Algorithmic Solution (Parts 2–3) | Practice 6 / Scanpy Workflow (Part 4) |
 | :--- | :--- | :--- | :--- |
-| **Waddington GRN Attractors & `PcG`/`TrxG`** | `~50–500` target genes co-regulated per master TF; chromatin locks sparse valleys | Marchenko–Pastur spike PCA (`d ≈ 40`) & Riemannian `k-NN` manifold graph | `highly_variable_genes` $\to$ `scale` $\to$ `pca(n_comps=50)` $\to$ `neighbors(n_pcs=40)` |
+| **Waddington GRN Attractors & `PcG`/`TrxG`** | `~50–500` target genes co-regulated per master TF; chromatin locks sparse valleys | Marchenko–Pastur spike PCA & Riemannian `k-NN` manifold graph | `highly_variable_genes` $\to$ `pca` $\to$ `neighbors` |
 | **Hematopoiesis (`B` Island vs. `T/NK` Bridge)** | Shared `PRF1`/`NKG7`/`GNLY` cytotoxic granules unite `CD8+` T & `NK`; `PAX5` isolates `B` | Leiden graph modularity $\gamma$ sweep & `PAGA` coarse-grained graph abstraction | `sc.tl.leiden`, `sc.tl.paga`, `rank_genes_groups('wilcoxon')`, `score_genes` |
 | **Continuous Maturation & Splicing Lag** | Static `DPT` lacks time arrow; nascent intronic $u(t)$ leads mature exonic $s(t)$ | Diffusion Maps (`DPT`), `velocyto`/`scVelo` ODE velocity, `4sU`+`IAA` (`T→C`) | `sc.tl.diffmap`, `sc.tl.dpt` (`CD14+ → FCGR3A+`), `U = -log p(x,y)` |
 | **Solid-Organ ECM & Rare `HSCs` (`~0.05%`)** | `37 °C` protease shears neurons & triggers `FOS`/`JUN` IEGs; `10k` cells miss `0.05%` | Liquid-$\ce{N2}$ `snRNA-seq`, `PFA`-fixed `Split-Pool` ($W^R$) & `10x Flex` probes | Ambient/IEG QC filtering, `100k–1M` atlas integration (`Harmony`/`scVI`) |
@@ -381,7 +357,7 @@ Every single algorithmic decision and homework question in `practice_06_cellular
 [[0,0]]{ .blue }
 #### 1. Low-D Attractor Geometry
 - Mutual-repression TF switches ($n \ge 2$) and antagonistic `PcG`/`TrxG` chromatin memory compress `20,000` genes onto a `~40D` regulon manifold.
-- Bone-marrow hematopoiesis directly explains `PBMC3k`'s `8` immune states: isolated `B` & `Platelet` (`PPBP`/`PF4`) islands versus the connected `CD4 T ↔ CD8 T ↔ NK` cytotoxic bridge.
+- Bone-marrow hematopoiesis directly explains peripheral-blood topology: isolated `B`-cell islands versus the connected `CD4+ T ↔ CD8+ T ↔ NK` cytotoxic bridge.
 
 [[0,1]]{ .green }
 #### 2. Physical Time & Tissue Fidelity
