@@ -241,7 +241,7 @@ $~$
 - **Debye–Waller Thermal Disorder ($B$-Factor Physics):**
   - In a crystal lattice, isotropic atomic vibration with mean-square displacement $\langle u^2 \rangle$ defines the crystallographic **$B$-factor** (temperature factor):
 $
-  B = 8\pi^2 \langle u^2 \rangle \quad\Longleftrightarrow\quad \sigma_u = \sqrt{{B}/{8\pi^2}}
+  B = 8\pi^2 \langle u^2 \rangle \quad\Longleftrightarrow\quad \sigma_u = \sqrt{B/(8\pi^2)}
 $
   - Thermal smearing multiplies every Bragg reflection of spacing $d$ by the **Debye–Waller attenuation factor** $\exp(-B / (2d^2))$—explaining why high-$B$ loops lose high-resolution coherent diffraction intensity and blur out of X-ray electron-density maps!
 
