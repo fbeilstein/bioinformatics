@@ -33,5 +33,5 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_07_protein_3d_conformation.ipynb)
      
 **8. Co-Evolutionary Memory & AI (Protein Language Models)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_08_coevolutionary_memory_ai.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_08_coevolutionary_memory_ai.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_08_protein_language_models.ipynb)

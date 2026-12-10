@@ -38,11 +38,32 @@ html, body {
     box-sizing: border-box;
 }
 
+.matrix-container.compact > .matrix-cell {
+    padding: 10px 14px;
+    gap: 4px;
+}
+.matrix-container.compact img {
+    margin: 4px auto;
+}
+.matrix-container.compact .credit {
+    margin: 2px 0 4px 0;
+    line-height: 1.15;
+}
+.matrix-container.compact ul {
+    margin: 4px 0 0 0;
+    font-size: 0.90em;
+    line-height: 1.25;
+}
+.matrix-container.compact li {
+    margin-bottom: 4px;
+}
+
 .matrix-container.accent, .matrix-cell.accent { --cell-accent: var(--accent-color); }
 .matrix-container.purple, .matrix-cell.purple { --cell-accent: #9C27B0; }
 .matrix-container.green,  .matrix-cell.green  { --cell-accent: #4CAF50; }
 .matrix-container.orange, .matrix-cell.orange { --cell-accent: #FF9800; }
 .matrix-container.blue,   .matrix-cell.blue   { --cell-accent: #2196F3; }
+.matrix-container.teal,   .matrix-cell.teal   { --cell-accent: #009688; }
 
 .matrix-container.cards h3,
 .matrix-container.accent h3,
@@ -51,7 +72,13 @@ html, body {
 .matrix-cell.purple h3,
 .matrix-cell.green h3,
 .matrix-cell.orange h3,
-.matrix-cell.blue h3 {
+.matrix-cell.blue h3,
+.matrix-cell.teal h3,
+.matrix-cell.purple h4,
+.matrix-cell.green h4,
+.matrix-cell.orange h4,
+.matrix-cell.blue h4,
+.matrix-cell.teal h4 {
     color: var(--cell-accent, var(--header-color));
 }
 
@@ -67,6 +94,61 @@ html, body {
     font-size: 1.3em;
     font-weight: normal;
     margin: 0 0 10px 0;
+}
+
+img[src*="/tb_"] {
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: #fff;
+}
+
+.credit {
+    font-size: 0.72em;
+    color: var(--muted-color, #64748b);
+    margin: 4px 0 8px 0;
+    text-align: center;
+    font-style: italic;
+}
+
+.img-overlay {
+    position: relative;
+    margin: 0 auto;
+}
+.img-overlay img {
+    width: 100%;
+    margin: 0 !important;
+    display: block;
+}
+.img-overlay .pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.78em;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.85);
+    color: #fff;
+    white-space: nowrap;
+}
+
+.matrix-cell.wrap {
+    display: block;
+}
+.matrix-cell.wrap > .cell-media,
+.matrix-cell.wrap > .cell-text {
+    display: contents;
+}
+.matrix-cell.wrap ul {
+    padding-left: 0;
+    list-style-position: inside; /* keeps bullets from colliding with the float */
+}
+.float-left {
+    float: left;
+    margin: 0 20px 10px 0 !important;
+}
+.float-left img {
+    width: 100%;
+    margin: 0 !important;
 }
 </style>
 

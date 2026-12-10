@@ -374,14 +374,13 @@ Inspect the landmark experimental dataset that proved pairwise mutagenesis maps 
 <div style="clear: both;"></div>
 
 ---
-
 # Engine 2 — Metagenomic Sequence Mining (`MGnify` & `UniRef50`)
 
 Experimental DMS maps **thousands of mutants of one protein**. How did Meta's `ESM-2` learn universal folding grammar across **every protein family on Earth** without a single DMS label or crystal structure? By mining **environmental metagenomes**!
 
 :::matrix { cols="0.92fr 1.08fr" gap="28px" }
 [[0,0]]
-![Deep-Sea Hydrothermal Black Smoker Vent Ecosystem Powering Metagenomic Discovery](lecture_08_coevolutionary_memory_ai/images/wiki_metagenomics_ocean.jpg){ width=94% center }
+![Deep-Sea Hydrothermal Black Smoker Vent Ecosystem Powering Metagenomic Discovery](lecture_08_coevolutionary_memory_ai/images/wiki_metagenomics_ocean.jpg){width=93}
 
 *Deep-sea hydrothermal black smoker vent harboring unculturable extremophile archaea and bacteria — a prime source of novel protein diversity in `MGnify` and the `ESM Metagenomic Atlas`. Credit: MARUM, Universität Bremen, CC BY 4.0 (Wikimedia Commons).*
 

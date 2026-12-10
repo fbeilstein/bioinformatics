@@ -157,7 +157,7 @@ Connecting rigid $\alpha$-helices and $\beta$-strands into a compact globular en
 
 [[0,1]]{ .green }
 #### 2. Supersecondary Motifs, Domains &amp; Disulfides
-![Beta-alpha-beta loop and beta-barrel supersecondary motifs](lecture_07_folding_the_molecular_machine/images/tb_lehninger_fig4_16_motifs.png){width=83}
+![Beta-alpha-beta loop and beta-barrel supersecondary motifs](lecture_07_folding_the_molecular_machine/images/tb_lehninger_fig4_16_motifs.png){width=82}
 <p class="credit">Recurring supersecondary architectures: right-handed β–α–β crossover loop (a) and closed β-barrel domain (b) (Lehninger 8th Ed., Fig. 4-16).</p>
 
 - **Modular domains:** Motifs ($\beta$-hairpins, right-handed $\beta\text{-}\alpha\text{-}\beta$ loops, $\beta$-barrels) assemble into independently folding **structural domains** (`~50–250 aa`)—the evolutionary LEGO bricks of multi-domain enzymes (`6LU7`'s 3 domains!).

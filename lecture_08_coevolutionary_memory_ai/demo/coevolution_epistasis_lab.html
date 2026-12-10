@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>Lecture 8 Part 1 Lab — Folding Epistasis &amp; Mutagenesis Library Designer</title>
+<style>
+  :root {
+    --bg-l: #f8fafc; --bg-d: #0f172a;
+    --card-l: #ffffff; --card-d: #1e293b;
+    --ink-l: #0f172a; --ink-d: #f1f5f9;
+    --muted-l: #475569; --muted-d: #94a3b8;
+    --border-l: #cbd5e1; --border-d: #334155;
+    --accent-l: #2563eb; --accent-d: #60a5fa;
+    --accent2-l: #7c3aed; --accent2-d: #a78bfa;
+    --ok-l: #15803d; --ok-d: #4ade80;
+    --warn-l: #b45309; --warn-d: #fbbf24;
+    --bad-l: #b91c1c; --bad-d: #f87171;
+    --chip-l: #eff6ff; --chip-d: #1e3a5f;
+
+    --bg: var(--bg-l); --card: var(--card-l); --ink: var(--ink-l);
+    --muted: var(--muted-l); --border: var(--border-l);
+    --accent: var(--accent-l); --accent2: var(--accent2-l);
+    --ok: var(--ok-l); --warn: var(--warn-l); --bad: var(--bad-l);
+    --chip: var(--chip-l);
+    color-scheme: light dark;
+    accent-color: var(--accent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.force-light) {
+      --bg: var(--bg-d); --card: var(--card-d); --ink: var(--ink-d);
+      --muted: var(--muted-d); --border: var(--border-d);
+      --accent: var(--accent-d); --accent2: var(--accent2-d);
+      --ok: var(--ok-d); --warn: var(--warn-d); --bad: var(--bad-d);
+      --chip: var(--chip-d);
+    }
+  }
+  :root.force-dark {
+    color-scheme: dark;
+    --bg: var(--bg-d); --card: var(--card-d); --ink: var(--ink-d);
+    --muted: var(--muted-d); --border: var(--border-d);
+    --accent: var(--accent-d); --accent2: var(--accent2-d);
+    --ok: var(--ok-d); --warn: var(--warn-d); --bad: var(--bad-d);
+    --chip: var(--chip-d);
+  }
+  :root.force-light {
+    color-scheme: light;
+  }
+  @supports (color: light-dark(white, black)) {
+    :root:not(.force-light):not(.force-dark) {
+      --bg: light-dark(var(--bg-l), var(--bg-d));
+      --card: light-dark(var(--card-l), var(--card-d));
+      --ink: light-dark(var(--ink-l), var(--ink-d));
+      --muted: light-dark(var(--muted-l), var(--muted-d));
+      --border: light-dark(var(--border-l), var(--border-d));
+      --accent: light-dark(var(--accent-l), var(--accent-d));
+      --accent2: light-dark(var(--accent2-l), var(--accent2-d));
+      --ok: light-dark(var(--ok-l), var(--ok-d));
+      --warn: light-dark(var(--warn-l), var(--warn-d));
+      --bad: light-dark(var(--bad-l), var(--bad-d));
+      --chip: light-dark(var(--chip-l), var(--chip-d));
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+    font-size: 13px; line-height: 1.35;
+  }
+  .app { max-width: 1020px; margin: 0 auto; padding: 8px 10px 10px; }
+
+  /* Accessible single-row tablist */
+  [role="tablist"] {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+  }
+  [role="tab"] {
+    position: relative; flex: none;
+    background: transparent; color: var(--muted);
+    border: 0; padding: 7px 12px 9px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  [role="tab"]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px;
+  }
+  [role="tab"][aria-selected="true"] {
+    color: var(--accent);
+  }
+  [role="tab"][aria-selected="true"]::after {
+    content: ""; position: absolute; inset: auto 4px 0;
+    border-block-end: 3px solid var(--accent);
+  }
+
+  /* Inner wrapper ensures hidden="until-found" leaves zero empty padding strip */
+  .panel-inner {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 10px; align-items: start;
+  }
+  @media (max-width: 720px) { .panel-inner { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 11px;
+  }
+  .card h3 {
+    margin: 0 0 6px; font-size: 12.5px; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  canvas {
+    width: 100%; height: auto; display: block;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: #ffffff;
+  }
+  :root.force-dark canvas { background: #0b1220; }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.force-light) canvas { background: #0b1220; }
+  }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .btn {
+    background: var(--chip); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 11.4px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn[aria-pressed="true"] {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+
+  .ctrl { margin-bottom: 7px; }
+  .ctrl label {
+    display: flex; justify-content: space-between; font-size: 11.7px;
+    font-weight: 600; margin-bottom: 2px;
+  }
+  .ctrl span.val { color: var(--accent); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  @supports not (accent-color: auto) {
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px; border-radius: 3px;
+      background: linear-gradient(to right, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); margin-top: -4px;
+    }
+  }
+
+  .metrics {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 7px 0;
+  }
+  .mcard {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 7px;
+  }
+  .mcard .k { font-size: 10.4px; color: var(--muted); }
+  .mcard .v { font-size: 13.4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+
+  .badge {
+    display: inline-block; padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; margin-bottom: 5px;
+    background: var(--chip); color: var(--accent); border: 1px solid var(--border);
+  }
+  .note {
+    font-size: 11.4px; color: var(--muted); margin: 4px 0 0; line-height: 1.38;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div role="tablist" aria-label="Lecture 8 Co-Evolution and Mutagenesis Labs">
+    <button type="button" role="tab" id="tab-epi" aria-controls="panel-epi" aria-selected="true" tabindex="0">
+      1. Folding Cliff &amp; 3D Epistasis
+    </button>
+    <button type="button" role="tab" id="tab-lib" aria-controls="panel-lib" aria-selected="false" tabindex="-1">
+      2. epPCR Poisson Load &amp; Codon Skew
+    </button>
+  </div>
+
+  <!-- TAB 1: Global vs Specific Epistasis -->
+  <section id="panel-epi" role="tabpanel" aria-labelledby="tab-epi">
+    <div class="panel-inner">
+      <div class="card">
+        <h3>
+          <span>Two-State Boltzmann Folding Curve &amp; Double Mutant (A+B)</span>
+          <span style="font-size:11px;color:var(--muted);font-weight:500;">RT = 0.592 kcal/mol</span>
+        </h3>
+        <canvas id="cvEpi" width="560" height="350" aria-label="Boltzmann folding curve showing WT, single mutants A and B, additive expectation, and observed double mutant"></canvas>
+      </div>
+      <div class="card">
+        <h3>Thermodynamic Parameters</h3>
+        <div class="presets" id="epiPresets">
+          <button type="button" class="btn" data-preset="cliff" aria-pressed="true">Global Cliff (0 coupling)</button>
+          <button type="button" class="btn" data-preset="rescue" aria-pressed="false">3D Compensatory Rescue</button>
+          <button type="button" class="btn" data-preset="clash" aria-pressed="false">3D Steric Clash</button>
+          <button type="button" class="btn" data-preset="buffered" aria-pressed="false">Hyper-Stable Buffer</button>
+        </div>
+
+        <div class="ctrl">
+          <label for="slDgWt">Wild-Type Stability ΔG<sub>wt</sub> <span class="val" id="vDgWt">-4.0 kcal/mol</span></label>
+          <input id="slDgWt" type="range" min="-7.0" max="-0.5" step="0.1" value="-4.0">
+        </div>
+        <div class="ctrl">
+          <label for="slDdgA">Single Mutation A (ΔΔG<sub>A</sub>) <span class="val" id="vDdgA">+2.3 kcal/mol</span></label>
+          <input id="slDdgA" type="range" min="-1.0" max="4.5" step="0.1" value="2.3">
+        </div>
+        <div class="ctrl">
+          <label for="slDdgB">Single Mutation B (ΔΔG<sub>B</sub>) <span class="val" id="vDdgB">+2.3 kcal/mol</span></label>
+          <input id="slDdgB" type="range" min="-1.0" max="4.5" step="0.1" value="2.3">
+        </div>
+        <div class="ctrl">
+          <label for="slInt">Direct 3D Coupling (ΔΔG<sub>int</sub>) <span class="val" id="vInt">0.0 kcal/mol</span></label>
+          <input id="slInt" type="range" min="-4.5" max="4.5" step="0.1" value="0.0">
+        </div>
+
+        <div class="metrics">
+          <div class="mcard"><div class="k">Observed Folded f(A+B)</div><div class="v" id="mFab">26.6%</div></div>
+          <div class="mcard"><div class="k">Additive Expect. f(A)·f(B)</div><div class="v" id="mFexp">89.5%</div></div>
+          <div class="mcard"><div class="k">Phenotypic Epistasis ε</div><div class="v" id="mEps">-62.9%</div></div>
+          <div class="mcard"><div class="k">Total ΔG<sub>AB</sub></div><div class="v" id="mDgab">+0.6 kcal/mol</div></div>
+        </div>
+        <div class="badge" id="epiBadge">Global Epistasis (Folding Cliff)</div>
+        <p class="note" id="epiNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: epPCR Poisson Load & Codon Degeneracy -->
+  <section id="panel-lib" role="tabpanel" aria-labelledby="tab-lib" hidden="until-found">
+    <div class="panel-inner">
+      <div class="card">
+        <h3>
+          <span>epPCR Poisson Mutation Load &amp; Codon Redundancy Skew</span>
+          <span style="font-size:11px;color:var(--muted);font-weight:500;">P(k;λ) = e<sup>-λ</sup>λ<sup>k</sup> / k!</span>
+        </h3>
+        <canvas id="cvLib" width="560" height="350" aria-label="Poisson mutation count distribution and codon degeneracy comparison"></canvas>
+      </div>
+      <div class="card">
+        <h3>Mutagenesis Library Controls</h3>
+        <div class="presets" id="libPresets">
+          <button type="button" class="btn" data-lpreset="gfp" aria-pressed="true">avGFP epPCR (λ=3.7)</button>
+          <button type="button" class="btn" data-lpreset="singles" aria-pressed="false">Singles Peak (λ=1.0)</button>
+          <button type="button" class="btn" data-lpreset="gb1" aria-pressed="false">GB1 Domain (L=56)</button>
+          <button type="button" class="btn" data-lpreset="brca1" aria-pressed="false">BRCA1 RING (L=100)</button>
+        </div>
+
+        <div class="ctrl">
+          <label for="slLam">Mean Mutations / Copy (λ) <span class="val" id="vLam">3.7</span></label>
+          <input id="slLam" type="range" min="0.2" max="5.0" step="0.1" value="3.7">
+        </div>
+        <div class="ctrl">
+          <label for="slLen">Protein Length (L residues) <span class="val" id="vLen">238 aa</span></label>
+          <input id="slLen" type="range" min="40" max="300" step="2" value="238">
+        </div>
+
+        <div class="ctrl">
+          <label>Codon Synthesis Scheme</label>
+          <div class="presets" id="codonBtns" style="margin-bottom:2px;">
+            <button type="button" class="btn" data-codon="NNN" aria-pressed="false">NNN (64 · 6:1)</button>
+            <button type="button" class="btn" data-codon="NNK" aria-pressed="true">NNK / NNS (32 · 3:1)</button>
+            <button type="button" class="btn" data-codon="OLIGO" aria-pressed="false">Silicon Oligo (1:1)</button>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="mcard"><div class="k">Singles P(k = 1)</div><div class="v" id="mP1">9.1%</div></div>
+          <div class="mcard"><div class="k">Multi-Mutants P(k ≥ 2)</div><div class="v" id="mP2">88.4%</div></div>
+          <div class="mcard"><div class="k">Premature Stop Loss</div><div class="v" id="mStop">3.1%</div></div>
+          <div class="mcard"><div class="k">All Doubles C(L,2)·19²</div><div class="v" id="mDoubles">1.02×10⁷</div></div>
+        </div>
+        <div class="badge" id="libBadge">Epistasis-Rich Multi-Mutant Regime</div>
+        <p class="note" id="libNote"></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const RT = 0.592;
+  const root = document.documentElement;
+
+  /* --- Theme synchronization (light-dark + parent slide engine + query param) --- */
+  function detectDark() {
+    if (root.classList.contains("force-dark")) return true;
+    if (root.classList.contains("force-light")) return false;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function applyThemeFlag(t) {
+    root.classList.remove("force-dark", "force-light");
+    if (t === "dark") root.classList.add("force-dark");
+    else if (t === "light") root.classList.add("force-light");
+    drawAll();
+  }
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("theme")) applyThemeFlag(params.get("theme"));
+
+  try {
+    if (window.parent && window.parent !== window && window.parent.document) {
+      const pdoc = window.parent.document.documentElement;
+      const pbody = window.parent.document.body;
+      const syncParent = () => {
+        const dt = pdoc.getAttribute("data-theme") || (pbody && pbody.getAttribute("data-theme")) || "";
+        const cls = (pdoc.className + " " + (pbody ? pbody.className : "")).toLowerCase();
+        if (dt === "dark" || cls.includes("dark")) applyThemeFlag("dark");
+        else if (dt === "light" || cls.includes("light")) applyThemeFlag("light");
+      };
+      syncParent();
+      const mo = new MutationObserver(syncParent);
+      mo.observe(pdoc, { attributes: true, attributeFilter: ["class", "data-theme"] });
+      if (pbody) mo.observe(pbody, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    }
+  } catch (_) {}
+
+  window.addEventListener("message", (e) => {
+    if (e.data && (e.data.theme === "dark" || e.data.theme === "light")) applyThemeFlag(e.data.theme);
+  });
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawAll());
+  }
+
+  /* --- Accessible ARIA Tabs with hidden="until-found" + beforematch --- */
+  const tablist = document.querySelector('[role="tablist"]');
+  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+  const panels = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
+
+  function activateTab(idx, focusTab) {
+    tabs.forEach((t, i) => {
+      const active = i === idx;
+      t.setAttribute("aria-selected", active ? "true" : "false");
+      t.tabIndex = active ? 0 : -1;
+      if (active) panels[i].removeAttribute("hidden");
+      else panels[i].setAttribute("hidden", "until-found");
+    });
+    if (focusTab) tabs[idx].focus();
+    drawAll();
+  }
+
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => activateTab(i, false));
+    t.addEventListener("keydown", (e) => {
+      let next = null;
+      if (e.key === "ArrowRight") next = (i + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
+      if (next !== null) {
+        e.preventDefault();
+        activateTab(next, true);
+      }
+    });
+  });
+  panels.forEach((p, i) => {
+    p.addEventListener("beforematch", () => activateTab(i, false));
+  });
+
+  /* --- Range progress CSS custom property fallback --- */
+  function syncRangeProgress(el) {
+    const min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+    const pct = ((val - min) / (max - min)) * 100;
+    el.style.setProperty("--progress", pct.toFixed(1) + "%");
+  }
+
+  /* --- TAB 1: Folding Cliff & 3D Epistasis --- */
+  const slDgWt = document.getElementById("slDgWt");
+  const slDdgA = document.getElementById("slDdgA");
+  const slDdgB = document.getElementById("slDdgB");
+  const slInt  = document.getElementById("slInt");
+  const epiPresets = {
+    cliff:    { wt: -4.0, a: 2.3, b: 2.3, c: 0.0 },
+    rescue:   { wt: -3.2, a: 3.4, b: 2.8, c: -3.8 },
+    clash:    { wt: -4.8, a: 1.5, b: 1.5, c: 3.0 },
+    buffered: { wt: -6.5, a: 1.8, b: 1.8, c: 0.0 },
+  };
+  const epiBtns = Array.from(document.querySelectorAll("#epiPresets .btn"));
+
+  function boltz(dg) {
+    return 1.0 / (1.0 + Math.exp(dg / RT));
+  }
+
+  function fmtSigned(v) {
+    return (v >= 0 ? "+" : "") + v.toFixed(1);
+  }
+
+  function drawEpi() {
+    const dgWt = parseFloat(slDgWt.value);
+    const ddgA = parseFloat(slDdgA.value);
+    const ddgB = parseFloat(slDdgB.value);
+    const ddgInt = parseFloat(slInt.value);
+    [slDgWt, slDdgA, slDdgB, slInt].forEach(syncRangeProgress);
+
+    document.getElementById("vDgWt").textContent = dgWt.toFixed(1) + " kcal/mol";
+    document.getElementById("vDdgA").textContent = fmtSigned(ddgA) + " kcal/mol";
+    document.getElementById("vDdgB").textContent = fmtSigned(ddgB) + " kcal/mol";
+    document.getElementById("vInt").textContent  = fmtSigned(ddgInt) + " kcal/mol";
+
+    const dgA = dgWt + ddgA;
+    const dgB = dgWt + ddgB;
+    const dgAB = dgWt + ddgA + ddgB + ddgInt;
+
+    const fWt = boltz(dgWt);
+    const fA = boltz(dgA);
+    const fB = boltz(dgB);
+    const fAB = boltz(dgAB);
+    const fExp = fA * fB / Math.max(fWt, 1e-6);
+    const eps = (fAB - fExp) * 100;
+
+    const elFab = document.getElementById("mFab");
+    elFab.textContent = (fAB * 100).toFixed(1) + "%";
+    elFab.className = "v " + (fAB > 0.7 ? "ok" : fAB > 0.3 ? "warn" : "bad");
+    document.getElementById("mFexp").textContent = (Math.min(1, fExp) * 100).toFixed(1) + "%";
+    const elEps = document.getElementById("mEps");
+    elEps.textContent = (eps >= 0 ? "+" : "") + eps.toFixed(1) + "%";
+    elEps.className = "v " + (eps > 10 ? "ok" : eps < -15 ? "bad" : "");
+    document.getElementById("mDgab").textContent = fmtSigned(dgAB) + " kcal/mol";
+
+    const badge = document.getElementById("epiBadge");
+    const note = document.getElementById("epiNote");
+    if (ddgInt <= -1.2 && eps > 12) {
+      badge.textContent = "Positive Specific Epistasis (Compensatory 3D Rescue)";
+      note.textContent = "Each single hit destabilizes the fold, yet their direct < 8 Å steric/charge interaction (ΔΔG_int < 0) restores stability — the signature of co-evolving pairs.";
+    } else if (ddgInt >= 1.2 && eps < -12) {
+      badge.textContent = "Negative Specific Epistasis (3D Steric / Charge Clash)";
+      note.textContent = "Direct spatial clash (ΔΔG_int > 0) collapses the fold far beyond the additive free-energy sum.";
+    } else if (Math.abs(ddgInt) < 0.4 && eps < -18) {
+      badge.textContent = "Global Epistasis (Cooperative Folding Cliff)";
+      note.textContent = "Even with zero physical contact (ΔΔG_int = 0), two individually buffered hits cross ΔG = 0 together and fall over the nonlinear Boltzmann cliff.";
+    } else {
+      badge.textContent = "Thermodynamically Buffered / Near-Additive";
+      note.textContent = "Wild-type stability margin absorbs both mutations on the flat plateau where f(ΔG) ≈ 1.";
+    }
+
+    const cv = document.getElementById("cvEpi");
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    const dark = detectDark();
+    ctx.clearRect(0, 0, W, H);
+
+    const pad = { l: 52, r: 18, t: 20, b: 40 };
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const xmin = -7.5, xmax = 5.5;
+    const sx = (x) => pad.l + ((x - xmin) / (xmax - xmin)) * pw;
+    const sy = (y) => pad.t + (1 - y) * ph;
+
+    // Shaded stability zones
+    ctx.fillStyle = dark ? "rgba(34,197,94,0.11)" : "rgba(220,252,231,0.55)";
+    ctx.fillRect(sx(xmin), pad.t, sx(-1.2) - sx(xmin), ph);
+    ctx.fillStyle = dark ? "rgba(245,158,11,0.12)" : "rgba(254,243,199,0.65)";
+    ctx.fillRect(sx(-1.2), pad.t, sx(1.2) - sx(-1.2), ph);
+    ctx.fillStyle = dark ? "rgba(239,68,68,0.12)" : "rgba(254,226,226,0.55)";
+    ctx.fillRect(sx(1.2), pad.t, sx(xmax) - sx(1.2), ph);
+
+    // Grid & axes
+    ctx.strokeStyle = dark ? "#334155" : "#e2e8f0";
+    ctx.lineWidth = 1;
+    for (let y = 0; y <= 1.001; y += 0.25) {
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(y)); ctx.lineTo(W - pad.r, sy(y)); ctx.stroke();
+    }
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = dark ? "#64748b" : "#94a3b8";
+    ctx.beginPath(); ctx.moveTo(sx(0), pad.t); ctx.lineTo(sx(0), H - pad.b); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = dark ? "#94a3b8" : "#334155";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b);
+    ctx.stroke();
+
+    // Ticks & axis labels
+    ctx.fillStyle = dark ? "#cbd5e1" : "#334155";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let y = 0; y <= 1.001; y += 0.25) {
+      ctx.fillText(Math.round(y * 100) + "%", pad.l - 7, sy(y));
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let x = -6; x <= 4; x += 2) {
+      ctx.fillText((x > 0 ? "+" : "") + x, sx(x), H - pad.b + 6);
+    }
+    ctx.font = "bold 11.5px system-ui, sans-serif";
+    ctx.fillText("Folding Free Energy ΔG (kcal/mol)", pad.l + pw / 2, H - 15);
+
+    ctx.save();
+    ctx.translate(15, pad.t + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("Folded Fraction f(ΔG)", 0, 0);
+    ctx.restore();
+
+    // Boltzmann sigmoid curve
+    ctx.strokeStyle = dark ? "#60a5fa" : "#1d4ed8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const x = xmin + (i / 200) * (xmax - xmin);
+      const y = boltz(x);
+      if (i === 0) ctx.moveTo(sx(x), sy(y));
+      else ctx.lineTo(sx(x), sy(y));
+    }
+    ctx.stroke();
+
+    // Epistasis vertical gap line at dgAB (clamped inside axis)
+    const xABc = Math.max(xmin + 0.2, Math.min(xmax - 0.2, dgAB));
+    const fExpC = Math.min(1, Math.max(0, fExp));
+    if (Math.abs(fAB - fExpC) > 0.04) {
+      ctx.strokeStyle = dark ? "#c084fc" : "#7c3aed";
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sx(xABc), sy(fExpC));
+      ctx.lineTo(sx(xABc), sy(fAB));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Additive expected point (hollow)
+    ctx.beginPath();
+    ctx.arc(sx(xABc), sy(fExpC), 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? "#0b1220" : "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = dark ? "#cbd5e1" : "#475569";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Helper for markers
+    function dot(x, y, col, lbl, dy) {
+      const xc = Math.max(xmin + 0.15, Math.min(xmax - 0.15, x));
+      ctx.beginPath();
+      ctx.arc(sx(xc), sy(y), 7, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = dark ? "#0b1220" : "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = dy < 0 ? "bottom" : "top";
+      ctx.fillText(lbl, sx(xc), sy(y) + dy);
+    }
+
+    dot(dgWt, fWt, dark ? "#4ade80" : "#16a34a", "WT", 10);
+    dot(dgA, fA, dark ? "#fbbf24" : "#d97706", "A", -10);
+    if (Math.abs(dgA - dgB) > 0.25) {
+      dot(dgB, fB, dark ? "#38bdf8" : "#0284c7", "B", 10);
+    }
+    dot(dgAB, fAB, dark ? "#f87171" : "#dc2626", "A+B", fAB > 0.5 ? 11 : -11);
+
+    // Zone labels at bottom
+    ctx.font = "bold 10.5px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillStyle = dark ? "#86efac" : "#166534";
+    ctx.fillText("Folded Plateau", sx(-4.4), H - pad.b - 6);
+    ctx.fillStyle = dark ? "#fcd34d" : "#92400e";
+    ctx.fillText("Cliff", sx(0.0), H - pad.b - 6);
+    ctx.fillStyle = dark ? "#fca5a5" : "#991b1b";
+    ctx.fillText("Unfolded / Dark", sx(3.4), H - pad.b - 6);
+  }
+
+  epiBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      const p = epiPresets[b.dataset.preset];
+      slDgWt.value = p.wt; slDdgA.value = p.a; slDdgB.value = p.b; slInt.value = p.c;
+      epiBtns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+      drawEpi();
+    });
+  });
+  [slDgWt, slDdgA, slDdgB, slInt].forEach((el) => {
+    el.addEventListener("input", () => {
+      epiBtns.forEach((x) => x.setAttribute("aria-pressed", "false"));
+      drawEpi();
+    });
+  });
+
+  /* --- TAB 2: epPCR Poisson Load & Codon Degeneracy --- */
+  const slLam = document.getElementById("slLam");
+  const slLen = document.getElementById("slLen");
+  const libBtns = Array.from(document.querySelectorAll("#libPresets .btn"));
+  const codonBtns = Array.from(document.querySelectorAll("#codonBtns .btn"));
+  let activeCodon = "NNK";
+
+  const codonSchemes = {
+    NNN:   { codons: 64, skew: "6:1", stopPct: 3 / 64 * 100, label: "NNN (64 codons · 6:1 skew · 4.7% stop)", bars: [6, 6, 6, 4, 2, 1] },
+    NNK:   { codons: 32, skew: "3:1", stopPct: 1 / 32 * 100, label: "NNK/NNS (32 codons · 3:1 skew · 3.1% stop)", bars: [3, 3, 3, 2, 1, 1] },
+    OLIGO: { codons: 19, skew: "1:1", stopPct: 0.0,          label: "Silicon Oligo Pool (19/site · 1:1 · 0% stop)", bars: [1, 1, 1, 1, 1, 1] },
+  };
+  const libPresets = {
+    gfp:     { lam: 3.7, len: 238, codon: "NNK" },
+    singles: { lam: 1.0, len: 238, codon: "NNK" },
+    gb1:     { lam: 2.0, len: 56,  codon: "OLIGO" },
+    brca1:   { lam: 1.0, len: 100, codon: "OLIGO" },
+  };
+
+  function poisson(k, lam) {
+    let f = 1;
+    for (let i = 2; i <= k; i++) f *= i;
+    return Math.exp(-lam) * Math.pow(lam, k) / f;
+  }
+
+  function fmtSci(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "×10⁶";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "×10³";
+    return String(Math.round(n));
+  }
+
+  function drawLib() {
+    const lam = parseFloat(slLam.value);
+    const L = parseInt(slLen.value, 10);
+    [slLam, slLen].forEach(syncRangeProgress);
+
+    document.getElementById("vLam").textContent = lam.toFixed(1);
+    document.getElementById("vLen").textContent = L + " aa";
+
+    const p0 = poisson(0, lam) * 100;
+    const p1 = poisson(1, lam) * 100;
+    const p2 = Math.max(0, 100 - p0 - p1);
+    const scheme = codonSchemes[activeCodon];
+    const singles = 19 * L;
+    const doubles = (L * (L - 1) / 2) * 361;
+
+    document.getElementById("mP1").textContent = p1.toFixed(1) + "%";
+    document.getElementById("mP2").textContent = p2.toFixed(1) + "%";
+    const elStop = document.getElementById("mStop");
+    elStop.textContent = scheme.stopPct.toFixed(1) + "%";
+    elStop.className = "v " + (scheme.stopPct === 0 ? "ok" : scheme.stopPct < 3.5 ? "warn" : "bad");
+    document.getElementById("mDoubles").textContent = fmtSci(doubles);
+
+    const badge = document.getElementById("libBadge");
+    const note = document.getElementById("libNote");
+    if (lam < 1.35) {
+      badge.textContent = "Singles-Enriched Regime (≤ 36.8% ceiling)";
+      note.textContent = "At L = " + L + ", exhaustive singles require " + singles.toLocaleString() + " variants. Random epPCR peaks at 36.8% singles (λ = 1.0), leaving " + p0.toFixed(1) + "% WT unmutated.";
+    } else if (lam < 2.8) {
+      badge.textContent = "Mixed Singles & Pairs Regime";
+      note.textContent = "Balanced sampling of single and double mutants (" + p2.toFixed(1) + "% multi-mutants). " + scheme.label + ".";
+    } else {
+      badge.textContent = "Epistasis-Rich Multi-Mutant Regime";
+      note.textContent = p2.toFixed(1) + "% of clones carry ≥ 2 hits — ideal for probing folding cliffs and epistasis across " + fmtSci(doubles) + " possible pairs.";
+    }
+
+    const cv = document.getElementById("cvLib");
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    const dark = detectDark();
+    ctx.clearRect(0, 0, W, H);
+
+    // Top 62%: Poisson bar chart k = 0..8
+    const pad = { l: 48, r: 18, t: 20, b: 145 };
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const ks = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    const probs = ks.map((k) => poisson(k, lam) * 100);
+    const ymax = Math.max(45, Math.ceil(Math.max(...probs) / 10) * 10 + 5);
+
+    ctx.strokeStyle = dark ? "#334155" : "#e2e8f0";
+    ctx.lineWidth = 1;
+    for (let y = 0; y <= ymax; y += 20) {
+      const yy = pad.t + ph * (1 - y / ymax);
+      ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W - pad.r, yy); ctx.stroke();
+      ctx.fillStyle = dark ? "#cbd5e1" : "#475569";
+      ctx.font = "10.5px system-ui, sans-serif";
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(y + "%", pad.l - 6, yy);
+    }
+
+    const bw = pw / ks.length;
+    ks.forEach((k, i) => {
+      const h = (probs[i] / ymax) * ph;
+      const x = pad.l + i * bw + 6;
+      const y = pad.t + ph - h;
+      ctx.fillStyle = k === 0 ? (dark ? "#64748b" : "#94a3b8")
+                    : k === 1 ? (dark ? "#60a5fa" : "#2563eb")
+                    : (dark ? "#a78bfa" : "#7c3aed");
+      ctx.fillRect(x, y, bw - 12, h);
+
+      ctx.fillStyle = dark ? "#e2e8f0" : "#1e293b";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      if (probs[i] >= 1.0) ctx.fillText(probs[i].toFixed(1) + "%", x + (bw - 12) / 2, y - 2);
+
+      ctx.font = "10.5px system-ui, sans-serif";
+      ctx.textBaseline = "top";
+      ctx.fillText("k=" + k, x + (bw - 12) / 2, pad.t + ph + 4);
+    });
+
+    ctx.strokeStyle = dark ? "#94a3b8" : "#334155";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(W - pad.r, pad.t + ph);
+    ctx.stroke();
+
+    ctx.fillStyle = dark ? "#cbd5e1" : "#334155";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("Mutations per Gene Copy (k)  [Gray = WT, Blue = Singles, Purple = Epistasis k ≥ 2]", pad.l + pw / 2, pad.t + ph + 21);
+
+    // Bottom section: Amino acid codon stoichiometry strip for active scheme
+    const yTop = pad.t + ph + 48;
+    const hBot = H - yTop - 24;
+    const aaLabels = ["Leu", "Ser", "Arg", "Ala", "Lys", "Trp"];
+    const maxC = 6;
+    ctx.fillStyle = dark ? "#e2e8f0" : "#0f172a";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("Codon Stoichiometry (" + scheme.label + "):", pad.l, yTop - 2);
+
+    const barTop = yTop + 17;
+    const barH = hBot - 16;
+    const colW = pw / aaLabels.length;
+    aaLabels.forEach((aa, i) => {
+      const cnt = scheme.bars[i];
+      const bh = (cnt / maxC) * barH;
+      const x = pad.l + i * colW + 10;
+      const y = barTop + barH - bh;
+      ctx.fillStyle = activeCodon === "OLIGO" ? (dark ? "#4ade80" : "#16a34a")
+                    : (cnt >= 3 ? (dark ? "#fbbf24" : "#d97706") : (dark ? "#38bdf8" : "#0284c7"));
+      ctx.fillRect(x, y, colW - 20, bh);
+      ctx.fillStyle = dark ? "#e2e8f0" : "#1e293b";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(cnt + "×", x + (colW - 20) / 2, y - 2);
+      ctx.textBaseline = "top";
+      ctx.fillText(aa, x + (colW - 20) / 2, barTop + barH + 4);
+    });
+  }
+
+  libBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      const p = libPresets[b.dataset.lpreset];
+      slLam.value = p.lam; slLen.value = p.len; activeCodon = p.codon;
+      libBtns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+      codonBtns.forEach((x) => x.setAttribute("aria-pressed", x.dataset.codon === activeCodon ? "true" : "false"));
+      drawLib();
+    });
+  });
+  codonBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      activeCodon = b.dataset.codon;
+      codonBtns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+      drawLib();
+    });
+  });
+  [slLam, slLen].forEach((el) => {
+    el.addEventListener("input", () => {
+      libBtns.forEach((x) => x.setAttribute("aria-pressed", "false"));
+      drawLib();
+    });
+  });
+
+  function drawAll() {
+    drawEpi();
+    drawLib();
+  }
+  drawAll();
+})();
+</script>
+</body>
+</html>
+
