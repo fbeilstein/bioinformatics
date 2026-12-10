@@ -581,7 +581,7 @@ $$B = 8\pi^2 \langle u^2\rangle$$
 
 Plotting $C\alpha$ B-factors along the primary sequence of SARS-CoV-2 Main Protease:
 
-![B-factor Profile](lecture_07_folding_the_molecular_machine/images/bfactor_mobility.png){width=71% center}
+![B-factor Profile](lecture_07_folding_the_molecular_machine/images/bfactor_mobility.png){width=70}
 
 ```python
 std_res = [r for r in chain_A if r.id[0] == ' ' and 'CA' in r]

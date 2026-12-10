@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>Lecture 7 Part 1 Lab — Steric Ramachandran, Folding Stability &amp; Debye–Waller Disorder</title>
+<style>
+  :root {
+    --bg-l: #f8fafc; --bg-d: #0f172a;
+    --card-l: #ffffff; --card-d: #1e293b;
+    --ink-l: #0f172a; --ink-d: #f1f5f9;
+    --muted-l: #475569; --muted-d: #94a3b8;
+    --border-l: #cbd5e1; --border-d: #334155;
+    --accent-l: #2563eb; --accent-d: #60a5fa;
+    --accent2-l: #7c3aed; --accent2-d: #a78bfa;
+    --ok-l: #15803d; --ok-d: #4ade80;
+    --warn-l: #b45309; --warn-d: #fbbf24;
+    --bad-l: #b91c1c; --bad-d: #f87171;
+    --chip-l: #eff6ff; --chip-d: #1e3a5f;
+
+    --bg: var(--bg-l); --card: var(--card-l); --ink: var(--ink-l);
+    --muted: var(--muted-l); --border: var(--border-l);
+    --accent: var(--accent-l); --accent2: var(--accent2-l);
+    --ok: var(--ok-l); --warn: var(--warn-l); --bad: var(--bad-l);
+    --chip: var(--chip-l);
+    color-scheme: light dark;
+    accent-color: var(--accent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.force-light) {
+      --bg: var(--bg-d); --card: var(--card-d); --ink: var(--ink-d);
+      --muted: var(--muted-d); --border: var(--border-d);
+      --accent: var(--accent-d); --accent2: var(--accent2-d);
+      --ok: var(--ok-d); --warn: var(--warn-d); --bad: var(--bad-d);
+      --chip: var(--chip-d);
+    }
+  }
+  :root.force-dark {
+    color-scheme: dark;
+    --bg: var(--bg-d); --card: var(--card-d); --ink: var(--ink-d);
+    --muted: var(--muted-d); --border: var(--border-d);
+    --accent: var(--accent-d); --accent2: var(--accent2-d);
+    --ok: var(--ok-d); --warn: var(--warn-d); --bad: var(--bad-d);
+    --chip: var(--chip-d);
+  }
+  :root.force-light {
+    color-scheme: light;
+  }
+  @supports (color: light-dark(white, black)) {
+    :root:not(.force-light):not(.force-dark) {
+      --bg: light-dark(var(--bg-l), var(--bg-d));
+      --card: light-dark(var(--card-l), var(--card-d));
+      --ink: light-dark(var(--ink-l), var(--ink-d));
+      --muted: light-dark(var(--muted-l), var(--muted-d));
+      --border: light-dark(var(--border-l), var(--border-d));
+      --accent: light-dark(var(--accent-l), var(--accent-d));
+      --accent2: light-dark(var(--accent2-l), var(--accent2-d));
+      --ok: light-dark(var(--ok-l), var(--ok-d));
+      --warn: light-dark(var(--warn-l), var(--warn-d));
+      --bad: light-dark(var(--bad-l), var(--bad-d));
+      --chip: light-dark(var(--chip-l), var(--chip-d));
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+    font-size: 13px; line-height: 1.35;
+  }
+  .app { max-width: 1020px; margin: 0 auto; padding: 8px 10px 10px; }
+
+  /* Accessible single-row tablist */
+  [role="tablist"] {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+  }
+  [role="tab"] {
+    position: relative; flex: none;
+    background: transparent; color: var(--muted);
+    border: 0; padding: 7px 12px 9px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  [role="tab"]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px;
+  }
+  [role="tab"][aria-selected="true"] {
+    color: var(--accent);
+  }
+  [role="tab"][aria-selected="true"]::after {
+    content: ""; position: absolute; inset: auto 4px 0;
+    border-block-end: 3px solid var(--accent);
+  }
+
+  /* Wrapper inside tabpanel so hidden="until-found" leaves zero empty strip */
+  .panel-inner {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 10px; align-items: start;
+  }
+  @media (max-width: 720px) { .panel-inner { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 11px;
+  }
+  .card h3 {
+    margin: 0 0 6px; font-size: 12.5px; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  canvas {
+    width: 100%; height: auto; display: block;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: #ffffff; cursor: crosshair;
+  }
+  :root.force-dark canvas { background: #0b1220; }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.force-light) canvas { background: #0b1220; }
+  }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .btn {
+    background: var(--chip); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn[aria-pressed="true"] {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+
+  .ctrl { margin-bottom: 7px; }
+  .ctrl label {
+    display: flex; justify-content: space-between; font-size: 11.8px;
+    font-weight: 600; margin-bottom: 2px;
+  }
+  .ctrl span.val { color: var(--accent); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  @supports not (accent-color: auto) {
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px; border-radius: 3px;
+      background: linear-gradient(to right, var(--accent) var(--progress, 50%), var(--border) var(--progress, 50%));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); margin-top: -4px;
+    }
+  }
+
+  .metrics {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 7px 0;
+  }
+  .mcard {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 7px;
+  }
+  .mcard .k { font-size: 10.5px; color: var(--muted); }
+  .mcard .v { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+
+  .insight {
+    background: var(--chip); border-left: 3px solid var(--accent);
+    border-radius: 5px; padding: 6px 8px; font-size: 11.6px; margin-top: 6px;
+  }
+  .canvas-stack { display: grid; grid-template-columns: 1fr; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div role="tablist" aria-label="Protein 3D Biophysics Interactive Labs">
+    <button type="button" role="tab" id="tab-rama" aria-selected="true" tabindex="0">1. Steric (φ, ψ) Ramachandran &amp; Pauli Wall</button>
+    <button type="button" role="tab" id="tab-fold" aria-selected="false" tabindex="-1">2. Folding Stability ΔG(T) &amp; Debye–Waller B-Factors</button>
+  </div>
+
+  <!-- TAB 1: RAMACHANDRAN STERIC PHYSICS -->
+  <div role="tabpanel" id="panel-rama" aria-labelledby="tab-rama">
+    <div class="panel-inner">
+      <div class="card">
+        <h3>Steric Energy Map — Click or Drag (φ, ψ) <span style="font-size:11px;color:var(--muted)">Blue = Allowed · Red = Pauli Clash</span></h3>
+        <canvas id="cv-rama" width="440" height="390"></canvas>
+      </div>
+      <div class="card">
+        <h3>Residue Identity &amp; Backbone Angles</h3>
+        <div class="presets" role="group" aria-label="Residue type">
+          <button type="button" class="btn res-btn" data-res="ala" aria-pressed="true">L-Alanine (Cβ)</button>
+          <button type="button" class="btn res-btn" data-res="gly" aria-pressed="false">Glycine (No Cβ)</button>
+          <button type="button" class="btn res-btn" data-res="pro" aria-pressed="false">Proline (Ring φ≈−63°)</button>
+        </div>
+        <div class="presets" role="group" aria-label="Secondary structure presets">
+          <button type="button" class="btn pose-btn" data-phi="-60" data-psi="-45">αR Helix</button>
+          <button type="button" class="btn pose-btn" data-phi="-139" data-psi="135">Antiparallel β</button>
+          <button type="button" class="btn pose-btn" data-phi="-119" data-psi="113">Parallel β</button>
+          <button type="button" class="btn pose-btn" data-phi="57" data-psi="47">Left-Handed αL</button>
+          <button type="button" class="btn pose-btn" data-phi="0" data-psi="0">0°, 0° Clash</button>
+        </div>
+        <div class="ctrl">
+          <label for="sl-phi">Backbone φ (N–Cα torsion) <span class="val" id="val-phi">−60°</span></label>
+          <input type="range" id="sl-phi" min="-180" max="180" step="1" value="-60">
+        </div>
+        <div class="ctrl">
+          <label for="sl-psi">Backbone ψ (Cα–C torsion) <span class="val" id="val-psi">−45°</span></label>
+          <input type="range" id="sl-psi" min="-180" max="180" step="1" value="-45">
+        </div>
+        <div class="metrics">
+          <div class="mcard"><div class="k">Steric Status</div><div class="v" id="m-status">Favored Core</div></div>
+          <div class="mcard"><div class="k">Closest Contact r_min</div><div class="v" id="m-rmin">2.98 Å</div></div>
+          <div class="mcard"><div class="k">Pauli Penalty V_LJ</div><div class="v" id="m-vlj">0.1 kcal/mol</div></div>
+          <div class="mcard"><div class="k">Allowed Area</div><div class="v" id="m-area">~22%</div></div>
+        </div>
+        <div class="insight" id="ins-rama"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: FOLDING STABILITY & DEBYE-WALLER -->
+  <div role="tabpanel" id="panel-fold" aria-labelledby="tab-fold" hidden="until-found">
+    <div class="panel-inner">
+      <div class="canvas-stack">
+        <div class="card">
+          <h3>Gibbs–Helmholtz Folding Stability ΔG_fold(T)</h3>
+          <canvas id="cv-dg" width="440" height="182"></canvas>
+        </div>
+        <div class="card">
+          <h3>Debye–Waller Bragg Retention exp(−B / 2d²)</h3>
+          <canvas id="cv-bf" width="440" height="182"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Thermodynamics &amp; Crystallographic Mobility</h3>
+        <div class="presets" role="group" aria-label="Mobility presets">
+          <button type="button" class="btn bf-btn" data-t="37" data-tm="66" data-b="18" data-d="2.16">Rigid Core (B=18)</button>
+          <button type="button" class="btn bf-btn" data-t="37" data-tm="66" data-b="65" data-d="2.16">Surface Loop (B=65)</button>
+          <button type="button" class="btn bf-btn" data-t="37" data-tm="66" data-b="120" data-d="2.16">Disordered Tail (B=120)</button>
+          <button type="button" class="btn bf-btn" data-t="72" data-tm="66" data-b="35" data-d="2.16">Heat Shock (72 °C)</button>
+        </div>
+        <div class="ctrl">
+          <label for="sl-t">Temperature T <span class="val" id="val-t">37 °C</span></label>
+          <input type="range" id="sl-t" min="-15" max="88" step="1" value="37">
+        </div>
+        <div class="ctrl">
+          <label for="sl-tm">Melting Temp T_m <span class="val" id="val-tm">66 °C</span></label>
+          <input type="range" id="sl-tm" min="45" max="85" step="1" value="66">
+        </div>
+        <div class="ctrl">
+          <label for="sl-b">Crystallographic B-Factor <span class="val" id="val-b">18 Å²</span></label>
+          <input type="range" id="sl-b" min="10" max="140" step="1" value="18">
+        </div>
+        <div class="ctrl">
+          <label for="sl-d">X-Ray Resolution d <span class="val" id="val-d">2.16 Å</span></label>
+          <input type="range" id="sl-d" min="1.20" max="4.00" step="0.04" value="2.16">
+        </div>
+        <div class="metrics">
+          <div class="mcard"><div class="k">ΔG_fold(T) / Folded %</div><div class="v" id="m-dg">−6.3 · 100%</div></div>
+          <div class="mcard"><div class="k">RMS Vibration σ_u</div><div class="v" id="m-sigu">0.48 Å</div></div>
+          <div class="mcard"><div class="k">Bragg Retention at d</div><div class="v" id="m-att">14.5%</div></div>
+          <div class="mcard"><div class="k">Electron Density</div><div class="v" id="m-vis">Sharp Atoms</div></div>
+        </div>
+        <div class="insight" id="ins-fold"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // --- Theme synchronization (system + parent deck + query param + postMessage) ---
+  const root = document.documentElement;
+  function syncTheme() {
+    try {
+      const qs = new URLSearchParams(location.search).get('theme');
+      if (qs === 'dark' || qs === 'light') {
+        root.classList.toggle('force-dark', qs === 'dark');
+        root.classList.toggle('force-light', qs === 'light');
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        const pDoc = window.parent.document;
+        const pDark = pDoc.documentElement.classList.contains('dark') ||
+                      pDoc.body.classList.contains('dark-theme') ||
+                      pDoc.documentElement.getAttribute('data-theme') === 'dark';
+        const pLight = pDoc.documentElement.classList.contains('light') ||
+                       pDoc.documentElement.getAttribute('data-theme') === 'light';
+        if (pDark) { root.classList.add('force-dark'); root.classList.remove('force-light'); return; }
+        if (pLight) { root.classList.add('force-light'); root.classList.remove('force-dark'); return; }
+      }
+    } catch (e) {}
+    root.classList.remove('force-dark', 'force-light');
+  }
+  function isDark() {
+    if (root.classList.contains('force-dark')) return true;
+    if (root.classList.contains('force-light')) return false;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  syncTheme();
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawAll(); });
+  }
+  window.addEventListener('message', (ev) => {
+    if (ev.data && (ev.data.theme === 'dark' || ev.data.theme === 'light')) {
+      root.classList.toggle('force-dark', ev.data.theme === 'dark');
+      root.classList.toggle('force-light', ev.data.theme === 'light');
+      drawAll();
+    }
+  });
+  try {
+    if (window.parent && window.parent !== window) {
+      new MutationObserver(() => { syncTheme(); drawAll(); })
+        .observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    }
+  } catch (e) {}
+
+  // --- Accessible ARIA Tabs with keyboard navigation & beforematch ---
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  function selectTab(idx, moveFocus) {
+    tabs.forEach((t, i) => {
+      const active = i === idx;
+      t.setAttribute('aria-selected', String(active));
+      t.tabIndex = active ? 0 : -1;
+      if (active) {
+        panels[i].removeAttribute('hidden');
+      } else {
+        panels[i].hidden = 'until-found';
+      }
+    });
+    if (moveFocus) tabs[idx].focus();
+    drawAll();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(i, false));
+    t.addEventListener('keydown', (e) => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      if (next !== null) { e.preventDefault(); selectTab(next, true); }
+    });
+  });
+  panels.forEach((p, i) => {
+    p.addEventListener('beforematch', () => selectTab(i, false));
+  });
+
+  // Range progress CSS var fallback when accent-color unsupported
+  const updateRangeFill = (el) => {
+    const pct = ((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100;
+    el.style.setProperty('--progress', pct.toFixed(1) + '%');
+  };
+
+  // --- Tab 1: Smooth Physically Grounded Steric Energy Landscape ---
+  const state = { res: 'ala', phi: -60, psi: -45, T: 37, Tm: 66, B: 18, d: 2.16 };
+
+  function angDist(a, b) {
+    let d = ((a - b + 540) % 360) - 180;
+    return d;
+  }
+  function gaussWell(phi, psi, p0, s0, sp, ss, depth) {
+    const dp = angDist(phi, p0) / sp;
+    const ds = angDist(psi, s0) / ss;
+    return -depth * Math.exp(-0.5 * (dp * dp + ds * ds));
+  }
+  // Compute realistic effective steric energy (kcal/mol; 0 = favored, >4 = forbidden clash)
+  function stericEnergy(res, phi, psi) {
+    // Base backbone-backbone O(i-1)...O(i) and N(i)...N(i+1) steric wall near (0, 0) & (0, ±180)
+    const d00 = Math.hypot(angDist(phi, 0) / 34, angDist(psi, 0) / 34);
+    let E = 16.0 * Math.exp(-d00 * d00);
+
+    if (res === 'gly') {
+      // Achiral Glycine: symmetric left & right basins, only direct backbone eclipsing forbidden
+      let well = 0;
+      well += gaussWell(phi, psi, -75, 145, 58, 52, 6.2);
+      well += gaussWell(phi, psi, 75, -145, 58, 52, 6.2);
+      well += gaussWell(phi, psi, -65, -40, 48, 44, 6.0);
+      well += gaussWell(phi, psi, 65, 40, 48, 44, 6.0);
+      well += gaussWell(phi, psi, -165, 175, 45, 42, 4.8);
+      well += gaussWell(phi, psi, 165, -175, 45, 42, 4.8);
+      E += 6.2 + well;
+    } else if (res === 'pro') {
+      // Cyclic pyrrolidine ring locks phi ~ -63 deg (+/- 18 deg)
+      const dphi = angDist(phi, -63) / 17.5;
+      const ringWall = 18.0 * (1 - Math.exp(-0.5 * dphi * dphi));
+      let well = gaussWell(phi, psi, -63, 145, 18, 42, 6.5) + gaussWell(phi, psi, -63, -38, 18, 34, 6.2);
+      E = Math.max(E * 0.4, 0) + ringWall + 6.5 + well;
+    } else {
+      // Standard L-Alanine (C-beta clashes heavily across +phi half, leaving tiny alpha_L pocket)
+      const cbetaWall = phi > -10 ? 9.5 * (1 - Math.exp(-Math.pow((phi + 10) / 38, 2))) : 0;
+      let well = 0;
+      well += gaussWell(phi, psi, -135, 138, 44, 42, 7.2);   // Antiparallel / Parallel beta
+      well += gaussWell(phi, psi, -72, 148, 28, 32, 4.2);    // PPII / collagen
+      well += gaussWell(phi, psi, -62, -43, 30, 26, 7.4);    // Right-handed alpha_R
+      well += gaussWell(phi, psi, -95, 10, 26, 28, 3.0);     // Bridge
+      well += gaussWell(phi, psi, 58, 44, 15, 22, 12.2);     // Tiny alpha_L pocket
+      E += 7.5 + cbetaWall + well;
+    }
+    return Math.max(0, E);
+  }
+
+  // Precompute raster map per residue type for instant smooth dragging
+  const cvRama = document.getElementById('cv-rama');
+  const ctxRama = cvRama.getContext('2d');
+  const mapCache = {};
+  const PAD = { l: 42, r: 16, t: 16, b: 34 };
+  const PW = cvRama.width - PAD.l - PAD.r;
+  const PH = cvRama.height - PAD.t - PAD.b;
+
+  function buildRamaRaster(res, dark) {
+    const key = res + (dark ? '_d' : '_l');
+    if (mapCache[key]) return mapCache[key];
+    const off = document.createElement('canvas');
+    off.width = PW; off.height = PH;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(PW, PH);
+    const data = img.data;
+    for (let py = 0; py < PH; py++) {
+      const psi = 180 - (py / (PH - 1)) * 360;
+      for (let px = 0; px < PW; px++) {
+        const phi = -180 + (px / (PW - 1)) * 360;
+        const E = stericEnergy(res, phi, psi);
+        let r, g, b;
+        if (E < 1.6) {        // Favored core (deep blue)
+          r = 37; g = 99; b = 235;
+        } else if (E < 3.4) { // Generously allowed (sky blue)
+          r = 125; g = 185; b = 252;
+        } else if (E < 6.0) { // Marginally strained (pale tint)
+          r = dark ? 42 : 241; g = dark ? 52 : 245; b = dark ? 70 : 249;
+        } else {              // Forbidden Pauli clash (soft rose)
+          r = dark ? 72 : 254; g = dark ? 30 : 226; b = dark ? 38 : 226;
+        }
+        const idx = (py * PW + px) * 4;
+        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    mapCache[key] = off;
+    return off;
+  }
+
+  function drawRama() {
+    const dark = isDark();
+    const bg = dark ? '#0b1220' : '#ffffff';
+    const ink = dark ? '#e2e8f0' : '#1e293b';
+    const grid = dark ? 'rgba(148,163,184,0.35)' : 'rgba(71,85,105,0.35)';
+
+    ctxRama.fillStyle = bg;
+    ctxRama.fillRect(0, 0, cvRama.width, cvRama.height);
+    ctxRama.drawImage(buildRamaRaster(state.res, dark), PAD.l, PAD.t);
+
+    // Zero crosshairs
+    const x0 = PAD.l + PW / 2, y0 = PAD.t + PH / 2;
+    ctxRama.strokeStyle = grid; ctxRama.lineWidth = 1;
+    ctxRama.setLineDash([4, 3]);
+    ctxRama.beginPath();
+    ctxRama.moveTo(x0, PAD.t); ctxRama.lineTo(x0, PAD.t + PH);
+    ctxRama.moveTo(PAD.l, y0); ctxRama.lineTo(PAD.l + PW, y0);
+    ctxRama.stroke();
+    ctxRama.setLineDash([]);
+
+    // Border + ticks
+    ctxRama.strokeStyle = ink; ctxRama.lineWidth = 1.2;
+    ctxRama.strokeRect(PAD.l, PAD.t, PW, PH);
+    ctxRama.fillStyle = ink; ctxRama.font = 'bold 11px system-ui, sans-serif';
+    ctxRama.textAlign = 'center';
+    [-180, -90, 0, 90, 180].forEach((v) => {
+      const px = PAD.l + ((v + 180) / 360) * PW;
+      ctxRama.fillText(v + '°', px, PAD.t + PH + 15);
+    });
+    ctxRama.fillText('φ (degrees)', PAD.l + PW / 2, cvRama.height - 4);
+
+    ctxRama.textAlign = 'right';
+    [-180, -90, 0, 90, 180].forEach((v) => {
+      const py = PAD.t + ((180 - v) / 360) * PH;
+      ctxRama.fillText(v + '°', PAD.l - 5, py + 4);
+    });
+    ctxRama.save();
+    ctxRama.translate(12, PAD.t + PH / 2);
+    ctxRama.rotate(-Math.PI / 2);
+    ctxRama.textAlign = 'center';
+    ctxRama.fillText('ψ (degrees)', 0, 0);
+    ctxRama.restore();
+
+    // Basin labels
+    ctxRama.font = 'bold 11px system-ui, sans-serif';
+    ctxRama.fillStyle = '#ffffff';
+    ctxRama.textAlign = 'center';
+    const pt = (p, s) => [PAD.l + ((p + 180) / 360) * PW, PAD.t + ((180 - s) / 360) * PH];
+    if (state.res !== 'pro') {
+      const [bx, by] = pt(-120, 138); ctxRama.fillText('β-sheet', bx, by);
+    } else {
+      const [bx, by] = pt(-63, 145); ctxRama.fillText('PPII/β', bx, by);
+    }
+    const [ax, ay] = pt(-62, -43); ctxRama.fillText('αR', ax, ay + 4);
+    const [lx, ly] = pt(58, 44);
+    ctxRama.fillStyle = state.res === 'pro' ? (dark ? '#94a3b8' : '#64748b') : '#ffffff';
+    ctxRama.fillText('αL', lx, ly + 4);
+
+    // Current (phi, psi) crosshair dot
+    const [cx, cy] = pt(state.phi, state.psi);
+    ctxRama.beginPath();
+    ctxRama.arc(cx, cy, 7.5, 0, Math.PI * 2);
+    ctxRama.fillStyle = '#f59e0b';
+    ctxRama.fill();
+    ctxRama.lineWidth = 2.2;
+    ctxRama.strokeStyle = '#ffffff';
+    ctxRama.stroke();
+
+    // Update readouts
+    const E = stericEnergy(state.res, state.phi, state.psi);
+    const rMin = Math.max(1.55, 3.05 - 0.115 * Math.min(E, 13));
+    document.getElementById('val-phi').textContent = state.phi + '°';
+    document.getElementById('val-psi').textContent = state.psi + '°';
+    document.getElementById('m-rmin').textContent = rMin.toFixed(2) + ' Å';
+    document.getElementById('m-vlj').textContent = (E > 15 ? '>15' : E.toFixed(1)) + ' kcal/mol';
+    document.getElementById('m-area').textContent = state.res === 'gly' ? '~52%' : (state.res === 'pro' ? '~6%' : '~22%');
+
+    const stEl = document.getElementById('m-status');
+    stEl.className = 'v ' + (E < 1.6 ? 'ok' : (E < 3.4 ? 'warn' : 'bad'));
+    stEl.textContent = E < 1.6 ? 'Favored Basin' : (E < 3.4 ? 'Allowed Margin' : 'Pauli Clash!');
+
+    const ins = document.getElementById('ins-rama');
+    if (state.res === 'gly') {
+      ins.innerHTML = '<strong>Glycine (R = −H):</strong> With zero Cβ atom, both left and right halves of the (φ, ψ) map are symmetric—letting Gly adopt tight β-turns and left-handed αL geometry without Pauli clashes.';
+    } else if (state.res === 'pro') {
+      ins.innerHTML = '<strong>Proline (Cyclic Pyrrolidine Ring):</strong> Covalently locking N–Cα pins φ ≈ −63° into a narrow vertical corridor, removes the amide N–H H-bond donor, and breaks regular α-helices.';
+    } else if (E >= 3.4 && state.phi > 0) {
+      ins.innerHTML = '<strong>L-Chirality Cβ Clash:</strong> In L-amino acids, positive φ swings the tetrahedral Cβ side chain directly into the preceding carbonyl oxygen O(i−1), triggering an exponential 1/r¹² Pauli steric wall!';
+    } else if (E >= 3.4) {
+      ins.innerHTML = '<strong>Backbone Steric Clash:</strong> Adjacent planar peptide groups eclipse one another (O···O or N···N closer than van der Waals contact r_min ≈ 2.6 Å).';
+    } else {
+      ins.innerHTML = '<strong>Sterically Allowed Basin:</strong> Non-bonded atoms sit near the attractive Lennard-Jones van der Waals minimum (r ≈ 2.9–3.1 Å), permitting stable backbone H-bond ladders.';
+    }
+  }
+
+  // Click / drag on Ramachandran canvas
+  let dragging = false;
+  function pickCanvas(e) {
+    const rect = cvRama.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (cvRama.width / rect.width);
+    const y = (e.clientY - rect.top) * (cvRama.height / rect.height);
+    const phi = Math.round(Math.max(-180, Math.min(180, ((x - PAD.l) / PW) * 360 - 180)));
+    const psi = Math.round(Math.max(-180, Math.min(180, 180 - ((y - PAD.t) / PH) * 360)));
+    state.phi = phi; state.psi = psi;
+    const sPhi = document.getElementById('sl-phi'), sPsi = document.getElementById('sl-psi');
+    sPhi.value = phi; sPsi.value = psi;
+    updateRangeFill(sPhi); updateRangeFill(sPsi);
+    drawRama();
+  }
+  cvRama.addEventListener('pointerdown', (e) => { dragging = true; cvRama.setPointerCapture(e.pointerId); pickCanvas(e); });
+  cvRama.addEventListener('pointermove', (e) => { if (dragging) pickCanvas(e); });
+  cvRama.addEventListener('pointerup', () => { dragging = false; });
+
+  document.querySelectorAll('.res-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.res-btn').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true');
+      state.res = b.dataset.res;
+      drawRama();
+    });
+  });
+  document.querySelectorAll('.pose-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.phi = Number(b.dataset.phi); state.psi = Number(b.dataset.psi);
+      const sPhi = document.getElementById('sl-phi'), sPsi = document.getElementById('sl-psi');
+      sPhi.value = state.phi; sPsi.value = state.psi;
+      updateRangeFill(sPhi); updateRangeFill(sPsi);
+      drawRama();
+    });
+  });
+  ['sl-phi', 'sl-psi'].forEach((id) => {
+    const el = document.getElementById(id);
+    updateRangeFill(el);
+    el.addEventListener('input', () => {
+      state[id === 'sl-phi' ? 'phi' : 'psi'] = Number(el.value);
+      updateRangeFill(el);
+      drawRama();
+    });
+  });
+
+  // --- Tab 2: Gibbs-Helmholtz Folding & Debye-Waller Thermal Disorder ---
+  const cvDg = document.getElementById('cv-dg');
+  const ctxDg = cvDg.getContext('2d');
+  const cvBf = document.getElementById('cv-bf');
+  const ctxBf = cvBf.getContext('2d');
+
+  function dGfold(Tc, Tmc) {
+    const T = Tc + 273.15, Tm = Tmc + 273.15;
+    const dHm = -112.0, dCp = -2.55;
+    return dHm * (1 - T / Tm) + dCp * ((T - Tm) - T * Math.log(T / Tm));
+  }
+
+  function drawTab2() {
+    const dark = isDark();
+    const bg = dark ? '#0b1220' : '#ffffff';
+    const ink = dark ? '#e2e8f0' : '#1e293b';
+    const grid = dark ? 'rgba(148,163,184,0.22)' : 'rgba(148,163,184,0.35)';
+
+    // 1. Gibbs-Helmholtz plot
+    const W = cvDg.width, H = cvDg.height;
+    const m = { l: 44, r: 14, t: 12, b: 26 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    ctxDg.fillStyle = bg; ctxDg.fillRect(0, 0, W, H);
+    const xT = (t) => m.l + ((t + 15) / 103) * pw;
+    const yG = (g) => m.t + ((12 - g) / 26) * ph;
+
+    // Shaded folded vs unfolded
+    ctxDg.fillStyle = dark ? 'rgba(22,163,74,0.12)' : 'rgba(240,253,244,0.85)';
+    ctxDg.fillRect(m.l, yG(0), pw, m.t + ph - yG(0));
+    ctxDg.fillStyle = dark ? 'rgba(220,38,38,0.12)' : 'rgba(254,242,242,0.85)';
+    ctxDg.fillRect(m.l, m.t, pw, yG(0) - m.t);
+
+    // Zero line
+    ctxDg.strokeStyle = grid; ctxDg.lineWidth = 1.2;
+    ctxDg.setLineDash([4, 3]);
+    ctxDg.beginPath(); ctxDg.moveTo(m.l, yG(0)); ctxDg.lineTo(m.l + pw, yG(0)); ctxDg.stroke();
+    ctxDg.setLineDash([]);
+
+    // Curve
+    ctxDg.strokeStyle = '#2563eb'; ctxDg.lineWidth = 2.4;
+    ctxDg.beginPath();
+    for (let i = 0; i <= 103; i++) {
+      const tc = -15 + i;
+      const g = Math.max(-14, Math.min(12, dGfold(tc, state.Tm)));
+      if (i === 0) ctxDg.moveTo(xT(tc), yG(g)); else ctxDg.lineTo(xT(tc), yG(g));
+    }
+    ctxDg.stroke();
+
+    // Active T dot
+    const curG = dGfold(state.T, state.Tm);
+    const clampedG = Math.max(-14, Math.min(12, curG));
+    ctxDg.beginPath(); ctxDg.arc(xT(state.T), yG(clampedG), 6, 0, Math.PI * 2);
+    ctxDg.fillStyle = curG < 0 ? '#16a34a' : '#dc2626'; ctxDg.fill();
+    ctxDg.lineWidth = 2; ctxDg.strokeStyle = '#fff'; ctxDg.stroke();
+
+    // Axes
+    ctxDg.strokeStyle = ink; ctxDg.lineWidth = 1;
+    ctxDg.strokeRect(m.l, m.t, pw, ph);
+    ctxDg.fillStyle = ink; ctxDg.font = '10.5px system-ui, sans-serif'; ctxDg.textAlign = 'center';
+    [-10, 10, 30, 50, 70].forEach(t => ctxDg.fillText(t + '°C', xT(t), H - 8));
+    ctxDg.textAlign = 'right';
+    [-10, 0, 10].forEach(g => ctxDg.fillText(g, m.l - 5, yG(g) + 3.5));
+
+    // 2. Debye-Waller plot
+    ctxBf.fillStyle = bg; ctxBf.fillRect(0, 0, W, H);
+    const xD = (d) => m.l + ((d - 1.1) / 3.4) * pw;
+    const yI = (p) => m.t + ((100 - p) / 100) * ph;
+
+    // Reference rigid curve (B=15)
+    ctxBf.strokeStyle = grid; ctxBf.lineWidth = 1.4; ctxBf.setLineDash([4, 3]);
+    ctxBf.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const dd = 1.1 + (i / 80) * 3.4;
+      const pp = Math.exp(-15 / (2 * dd * dd)) * 100;
+      if (i === 0) ctxBf.moveTo(xD(dd), yI(pp)); else ctxBf.lineTo(xD(dd), yI(pp));
+    }
+    ctxBf.stroke(); ctxBf.setLineDash([]);
+
+    // Active B curve
+    ctxBf.strokeStyle = state.B < 35 ? '#16a34a' : (state.B < 75 ? '#ea580c' : '#dc2626');
+    ctxBf.lineWidth = 2.5;
+    ctxBf.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const dd = 1.1 + (i / 80) * 3.4;
+      const pp = Math.exp(-state.B / (2 * dd * dd)) * 100;
+      if (i === 0) ctxBf.moveTo(xD(dd), yI(pp)); else ctxBf.lineTo(xD(dd), yI(pp));
+    }
+    ctxBf.stroke();
+
+    // Vertical marker at resolution d
+    const att = Math.exp(-state.B / (2 * state.d * state.d)) * 100;
+    ctxBf.strokeStyle = ink; ctxBf.lineWidth = 1; ctxBf.setLineDash([3, 3]);
+    ctxBf.beginPath(); ctxBf.moveTo(xD(state.d), m.t); ctxBf.lineTo(xD(state.d), m.t + ph); ctxBf.stroke();
+    ctxBf.setLineDash([]);
+
+    ctxBf.beginPath(); ctxBf.arc(xD(state.d), yI(att), 6, 0, Math.PI * 2);
+    ctxBf.fillStyle = '#2563eb'; ctxBf.fill();
+    ctxBf.lineWidth = 2; ctxBf.strokeStyle = '#fff'; ctxBf.stroke();
+
+    ctxBf.strokeStyle = ink; ctxBf.lineWidth = 1;
+    ctxBf.strokeRect(m.l, m.t, pw, ph);
+    ctxBf.fillStyle = ink; ctxBf.font = '10.5px system-ui, sans-serif'; ctxBf.textAlign = 'center';
+    [1.5, 2.0, 2.5, 3.0, 3.5, 4.0].forEach(dd => ctxBf.fillText(dd.toFixed(1) + ' Å', xD(dd), H - 8));
+    ctxBf.textAlign = 'right';
+    [0, 50, 100].forEach(p => ctxBf.fillText(p + '%', m.l - 5, yI(p) + 3.5));
+
+    // Metrics
+    const RT = 0.001987 * (state.T + 273.15);
+    const fNative = 100 / (1 + Math.exp(curG / RT));
+    const sigU = Math.sqrt(state.B / (8 * Math.PI * Math.PI));
+
+    document.getElementById('val-t').textContent = state.T + ' °C';
+    document.getElementById('val-tm').textContent = state.Tm + ' °C';
+    document.getElementById('val-b').textContent = state.B + ' Å²';
+    document.getElementById('val-d').textContent = state.d.toFixed(2) + ' Å';
+
+    const dgEl = document.getElementById('m-dg');
+    dgEl.className = 'v ' + (curG < -2 ? 'ok' : (curG < 0 ? 'warn' : 'bad'));
+    dgEl.textContent = (curG >= 0 ? '+' : '−') + Math.abs(curG).toFixed(1) + ' · ' + fNative.toFixed(0) + '%';
+    document.getElementById('m-sigu').textContent = sigU.toFixed(2) + ' Å';
+    document.getElementById('m-att').textContent = att < 0.01 ? att.toExponential(1) + '%' : att.toFixed(2) + '%';
+
+    const visEl = document.getElementById('m-vis');
+    visEl.className = 'v ' + (att > 5 ? 'ok' : (att > 0.3 ? 'warn' : 'bad'));
+    visEl.textContent = att > 5 ? 'Crisp Density' : (att > 0.3 ? 'Blurred Loop' : 'Missing Loop!');
+
+    document.getElementById('ins-fold').innerHTML =
+      '<strong>Biophysical Coupling:</strong> At T = ' + state.T + ' °C, native fraction is <strong>' + fNative.toFixed(1) +
+      '%</strong> (marginal stability!). Meanwhile, B = <strong>' + state.B + ' Å²</strong> corresponds to harmonic vibration σ_u = <strong>' +
+      sigU.toFixed(2) + ' Å</strong>, retaining only <strong>' + (att < 0.01 ? att.toExponential(1) : att.toFixed(2)) +
+      '%</strong> of Bragg intensity at d = ' + state.d.toFixed(2) + ' Å.';
+  }
+
+  document.querySelectorAll('.bf-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.T = Number(b.dataset.t); state.Tm = Number(b.dataset.tm);
+      state.B = Number(b.dataset.b); state.d = Number(b.dataset.d);
+      [['sl-t', state.T], ['sl-tm', state.Tm], ['sl-b', state.B], ['sl-d', state.d]].forEach(([id, v]) => {
+        const el = document.getElementById(id); el.value = v; updateRangeFill(el);
+      });
+      drawTab2();
+    });
+  });
+  [['sl-t', 'T'], ['sl-tm', 'Tm'], ['sl-b', 'B'], ['sl-d', 'd']].forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    updateRangeFill(el);
+    el.addEventListener('input', () => {
+      state[key] = Number(el.value);
+      updateRangeFill(el);
+      drawTab2();
+    });
+  });
+
+  function drawAll() { drawRama(); drawTab2(); }
+  drawAll();
+})();
+</script>
+</body>
+</html>
+
