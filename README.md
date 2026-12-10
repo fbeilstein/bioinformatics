@@ -29,7 +29,7 @@ TBA
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_06_cellular_state_spaces.ipynb)
      
 **7. Folding the Molecular Machine (Protein 3D Conformation)**
-   * [Lecture (STUB)](https://fbeilstein.github.io/bioinformatics/lecture_07_folding_the_molecular_machine.html)
+   * [Lecture](https://fbeilstein.github.io/bioinformatics/lecture_07_folding_the_molecular_machine.html)
    * [Practice & Homework](https://colab.research.google.com/github/fbeilstein/bioinformatics/blob/master/practice_07_protein_3d_conformation.ipynb)
      
 **8. Co-Evolutionary Memory & AI (Protein Language Models)**
